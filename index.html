@@ -1005,7 +1005,6 @@
         <div class="stat-label">Weeks</div>
       </div>
     </div>
-    <p class="hero-team"><strong>Ushika Lunawat</strong> &nbsp;&middot;&nbsp; <strong>Harish Dharmavarapu</strong></p>
   </div>
   <div class="scroll-cue">
     <span>Scroll</span>
@@ -1062,7 +1061,7 @@
     <div class="sh rv">
       <div class="sh-tag">02 &mdash; Solution Overview</div>
       <h2 class="sh-title">3 AI agents, $0 cost,<br>4 weeks to ship</h2>
-      <p class="sh-desc">A complete logistics automation pipeline on AWS Free Tier and Google Gemini's free quota.</p>
+      <p class="sh-desc">A complete logistics automation pipeline on AWS Free Tier and Groq's free quota.</p>
     </div>
     <div>
       <div class="agent-row rv">
@@ -1074,7 +1073,7 @@
         <div class="chips">
           <span class="chip">Real-time stock monitoring</span>
           <span class="chip">SNS email alerts</span>
-          <span class="chip">Gemini AI risk analysis</span>
+          <span class="chip">Groq AI risk analysis</span>
           <span class="chip">&lt;20% threshold trigger</span>
         </div>
       </div>
@@ -1086,7 +1085,7 @@
         </div>
         <div class="chips">
           <span class="chip">30-day demand prediction</span>
-          <span class="chip">Gemini trend analysis</span>
+          <span class="chip">Groq trend analysis</span>
           <span class="chip">Stored in DynamoDB</span>
           <span class="chip">EventBridge cron trigger</span>
         </div>
@@ -1099,7 +1098,7 @@
         </div>
         <div class="chips">
           <span class="chip">Auto-PO generation</span>
-          <span class="chip">Gemini supplier scoring</span>
+          <span class="chip">Groq supplier scoring</span>
           <span class="chip">PDF saved to S3</span>
           <span class="chip">Triggered by Agent 1</span>
         </div>
@@ -1113,7 +1112,7 @@
         <span class="infra-item">Lambda</span><span class="infra-sep">&middot;</span>
         <span class="infra-item">DynamoDB</span><span class="infra-sep">+</span>
         <span class="infra-item">S3</span><span class="infra-sep">&middot;</span>
-        <span class="infra-item">Google Gemini</span>
+        <span class="infra-item">Groq (Llama 3.3)</span>
         <span style="font-size:0.7rem;color:var(--dim);margin-left:0.4rem;">1,500 req/day free</span>
       </div>
     </div>
@@ -1126,7 +1125,7 @@
     <div class="sh rv">
       <div class="sh-tag">03 &mdash; Agent Details</div>
       <h2 class="sh-title">How each agent<br>processes a request</h2>
-      <p class="sh-desc">Step-by-step pipeline and Gemini response schema for each agent.</p>
+      <p class="sh-desc">Step-by-step pipeline and Groq response schema for each agent.</p>
     </div>
 
     <!-- Agent 1 -->
@@ -1147,14 +1146,14 @@
             <div class="step"><div class="step-n">2</div><div class="step-t">Message queued in SQS to decouple load</div></div>
             <div class="step"><div class="step-n">3</div><div class="step-t">Lambda triggered by SQS event</div></div>
             <div class="step"><div class="step-n">4</div><div class="step-t">Parses CSV, checks stock level vs threshold</div></div>
-            <div class="step"><div class="step-n">5</div><div class="step-t">Calls Gemini API with inventory context</div></div>
-            <div class="step"><div class="step-n">6</div><div class="step-t">Gemini returns structured risk assessment</div></div>
+            <div class="step"><div class="step-n">5</div><div class="step-t">Calls Groq API with inventory context</div></div>
+            <div class="step"><div class="step-n">6</div><div class="step-t">Groq returns structured risk assessment</div></div>
             <div class="step"><div class="step-n">7</div><div class="step-t">SNS sends email alert if stock &lt; 20%</div></div>
             <div class="step"><div class="step-n">8</div><div class="step-t">Log entry written to DynamoDB + CloudWatch</div></div>
           </div>
         </div>
         <div>
-          <span class="json-lbl">Gemini Response Schema</span>
+          <span class="json-lbl">Groq Response Schema</span>
           <div class="json-box">
 {<br>
 &nbsp;&nbsp;<span class="jk">"at_risk"</span>: [<span class="jv">"item1"</span>, <span class="jv">"item2"</span>],<br>
@@ -1182,16 +1181,16 @@
           <div class="steps">
             <div class="step"><div class="step-n">1</div><div class="step-t">Scheduled trigger via EventBridge Cron (free)</div></div>
             <div class="step"><div class="step-n">2</div><div class="step-t">Lambda reads last 90 days of sales from DynamoDB</div></div>
-            <div class="step"><div class="step-n">3</div><div class="step-t">Formats sales data as JSON context for Gemini</div></div>
-            <div class="step"><div class="step-n">4</div><div class="step-t">Calls Gemini API for 30-day demand prediction</div></div>
-            <div class="step"><div class="step-n">5</div><div class="step-t">Parses structured JSON response from Gemini</div></div>
+            <div class="step"><div class="step-n">3</div><div class="step-t">Formats sales data as JSON context for Groq</div></div>
+            <div class="step"><div class="step-n">4</div><div class="step-t">Calls Groq API for 30-day demand prediction</div></div>
+            <div class="step"><div class="step-n">5</div><div class="step-t">Parses structured JSON response from Groq</div></div>
             <div class="step"><div class="step-n">6</div><div class="step-t">Stores forecast in DynamoDB (TTL: 31 days)</div></div>
             <div class="step"><div class="step-n">7</div><div class="step-t">Saves HTML forecast chart to S3 dashboard</div></div>
             <div class="step"><div class="step-n">8</div><div class="step-t">Logs result to CloudWatch</div></div>
           </div>
         </div>
         <div>
-          <span class="json-lbl">Gemini Response Schema</span>
+          <span class="json-lbl">Groq Response Schema</span>
           <div class="json-box">
 {<br>
 &nbsp;&nbsp;<span class="jk">"forecast"</span>: [<br>
@@ -1224,7 +1223,7 @@
             <div class="step"><div class="step-n">1</div><div class="step-t">Triggered when Agent 1 flags critical stock-out</div></div>
             <div class="step"><div class="step-n">2</div><div class="step-t">Reads supplier list + pricing from DynamoDB</div></div>
             <div class="step"><div class="step-n">3</div><div class="step-t">Reads current forecast from Agent 2 output</div></div>
-            <div class="step"><div class="step-n">4</div><div class="step-t">Calls Gemini to score suppliers and select best</div></div>
+            <div class="step"><div class="step-n">4</div><div class="step-t">Calls Groq to score suppliers and select best</div></div>
             <div class="step"><div class="step-n">5</div><div class="step-t">Generates structured Purchase Order (JSON)</div></div>
             <div class="step"><div class="step-n">6</div><div class="step-t">Saves PO to DynamoDB with status = PENDING</div></div>
             <div class="step"><div class="step-n">7</div><div class="step-t">Renders PO as HTML &rarr; saves PDF to S3</div></div>
@@ -1232,7 +1231,7 @@
           </div>
         </div>
         <div>
-          <span class="json-lbl">Gemini Response Schema</span>
+          <span class="json-lbl">Groq Response Schema</span>
           <div class="json-box">
 {<br>
 &nbsp;&nbsp;<span class="jk">"selected_supplier"</span>: <span class="jv">"Supplier A"</span>,<br>
@@ -1345,7 +1344,7 @@
             <td class="zero">$0.00</td>
           </tr>
           <tr>
-            <td>Google Gemini API</td>
+            <td>Groq (Llama 3.3) API</td>
             <td>1,500 req / day</td>
             <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:7%"></div></div>&lt;100 req/day</div></td>
             <td class="zero">$0.00</td>
@@ -1377,12 +1376,12 @@
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 2</div>
         <div class="tl-title">Agent 1 &mdash; Inventory + Alert</div>
-        <div class="tl-desc">Lambda reads CSV from S3, checks thresholds, calls Gemini API, triggers SNS email alert, logs results to CloudWatch.</div>
+        <div class="tl-desc">Lambda reads CSV from S3, checks thresholds, calls Groq API, triggers SNS email alert, logs results to CloudWatch.</div>
       </div>
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 3</div>
         <div class="tl-title">Agent 2 + 3 &mdash; Forecast &amp; Supplier</div>
-        <div class="tl-desc">Forecast Agent: Gemini 30-day prediction stored in DynamoDB. Supplier Agent: auto-PO via Gemini, rendered as PDF and saved to S3.</div>
+        <div class="tl-desc">Forecast Agent: Groq 30-day prediction stored in DynamoDB. Supplier Agent: auto-PO via Groq, rendered as PDF and saved to S3.</div>
       </div>
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 4</div>
@@ -1420,7 +1419,7 @@
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-globe"></i></div>
         <div class="sec-title">Encryption in Transit</div>
-        <div class="sec-desc">All API calls use HTTPS/TLS. API Gateway enforces HTTPS-only. Gemini API is also HTTPS. No plaintext data in flight.</div>
+        <div class="sec-desc">All API calls use HTTPS/TLS. API Gateway enforces HTTPS-only. Groq API is also HTTPS. No plaintext data in flight.</div>
       </div>
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-filter"></i></div>
@@ -1452,7 +1451,7 @@
         <div class="ds-num">02</div>
         <div class="ds-content">
           <div class="ds-title">Agent 1 fires &mdash; risk detected</div>
-          <div class="ds-desc">Gemini identifies 3 at-risk items &rarr; SNS email alert arrives</div>
+          <div class="ds-desc">Groq identifies 3 at-risk items &rarr; SNS email alert arrives</div>
         </div>
         <div class="ds-icon"><i class="fa fa-bell"></i></div>
       </div>
@@ -1460,7 +1459,7 @@
         <div class="ds-num">03</div>
         <div class="ds-content">
           <div class="ds-title">Agent 2 fires &mdash; forecast generated</div>
-          <div class="ds-desc">Gemini predicts 30-day demand &rarr; results stored in DynamoDB</div>
+          <div class="ds-desc">Groq predicts 30-day demand &rarr; results stored in DynamoDB</div>
         </div>
         <div class="ds-icon"><i class="fa fa-chart-line"></i></div>
       </div>
@@ -1468,7 +1467,7 @@
         <div class="ds-num">04</div>
         <div class="ds-content">
           <div class="ds-title">Agent 3 fires &mdash; PO created</div>
-          <div class="ds-desc">Gemini scores suppliers, selects best &rarr; PO PDF saved to S3</div>
+          <div class="ds-desc">Groq scores suppliers, selects best &rarr; PO PDF saved to S3</div>
         </div>
         <div class="ds-icon"><i class="fa fa-file-pdf"></i></div>
       </div>
@@ -1496,7 +1495,7 @@
 <!-- FOOTER -->
 <footer>
   <div class="footer-name">Logistics Intelligence Platform &middot; 2025</div>
-  <div class="footer-sub">Ushika Lunawat &nbsp;&middot;&nbsp; Harish Dharmavarapu &nbsp;&middot;&nbsp; Cloud Computing &amp; AI Integration</div>
+  <div class="footer-sub">Cloud Computing &amp; AI Integration</div>
 </footer>
 
 <script>
