@@ -14,7 +14,7 @@ def supplier_agent(state: AgentState) -> AgentState:
     For each critical item, selects the best supplier and generates a Purchase Order.
     """
     llm = ChatGoogleGenerativeAI(
-        model="gemini-2.0-flash",
+        model="gemini-1.5-flash",
         google_api_key=state["gemini_api_key"],
         temperature=0.1,
     )

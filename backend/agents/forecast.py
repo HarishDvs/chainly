@@ -13,7 +13,7 @@ def forecast_agent(state: AgentState) -> AgentState:
     Uses sales history from state to generate a 30-day demand forecast via Gemini.
     """
     llm = ChatGoogleGenerativeAI(
-        model="gemini-2.0-flash",
+        model="gemini-1.5-flash",
         google_api_key=state["gemini_api_key"],
         temperature=0.2,
     )
