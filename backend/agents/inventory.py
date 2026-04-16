@@ -5,9 +5,17 @@ Reads inventory CSV, identifies at-risk items via Gemini, returns structured ass
 import json
 import io
 import pandas as pd
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.messages import HumanMessage
+from google import genai
 from ..state import AgentState
+
+
+def _call_gemini(api_key: str, prompt: str) -> str:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=prompt,
+    )
+    return response.text
 
 
 def inventory_agent(state: AgentState) -> AgentState:
@@ -15,12 +23,6 @@ def inventory_agent(state: AgentState) -> AgentState:
     Reads inventory data from state, calls Gemini to assess risk,
     returns updated state with alerts list and at-risk items.
     """
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-2.0-flash",
-        google_api_key=state["gemini_api_key"],
-        temperature=0.1,
-    )
-
     threshold = state.get("threshold", 20)
     inventory_csv = state.get("inventory_csv", "")
 
@@ -70,9 +72,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }}"""
 
     try:
-        response = llm.invoke([HumanMessage(content=prompt)])
-        raw = response.content.strip()
-        # Strip markdown code fences if present
+        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):

@@ -4,21 +4,23 @@ Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Order
 """
 import json
 from datetime import datetime
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.messages import HumanMessage
+from google import genai
 from ..state import AgentState
+
+
+def _call_gemini(api_key: str, prompt: str) -> str:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=prompt,
+    )
+    return response.text
 
 
 def supplier_agent(state: AgentState) -> AgentState:
     """
     For each critical item, selects the best supplier and generates a Purchase Order.
     """
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-2.0-flash",
-        google_api_key=state["gemini_api_key"],
-        temperature=0.1,
-    )
-
     critical_items = state.get("critical_items", [])
     at_risk_items = state.get("at_risk_items", [])
     suppliers = state.get("suppliers", [])
@@ -73,8 +75,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }}"""
 
     try:
-        response = llm.invoke([HumanMessage(content=prompt)])
-        raw = response.content.strip()
+        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):

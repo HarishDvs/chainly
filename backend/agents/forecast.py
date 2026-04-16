@@ -3,21 +3,23 @@ Agent 2 — Forecast Agent
 Reads 90-day sales history, calls Gemini for 30-day demand forecast.
 """
 import json
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.messages import HumanMessage
+from google import genai
 from ..state import AgentState
+
+
+def _call_gemini(api_key: str, prompt: str) -> str:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=prompt,
+    )
+    return response.text
 
 
 def forecast_agent(state: AgentState) -> AgentState:
     """
     Uses sales history from state to generate a 30-day demand forecast via Gemini.
     """
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-2.0-flash",
-        google_api_key=state["gemini_api_key"],
-        temperature=0.2,
-    )
-
     sales_history = state.get("sales_history", {})
     if not sales_history:
         return {**state, "agent2_error": "No sales history provided."}
@@ -83,8 +85,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 Include all 30 days in daily_forecast for each item."""
 
     try:
-        response = llm.invoke([HumanMessage(content=prompt)])
-        raw = response.content.strip()
+        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
