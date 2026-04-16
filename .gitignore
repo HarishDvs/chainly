@@ -12,3 +12,9 @@ backend/data/sample/
 .elasticbeanstalk/*
 !.elasticbeanstalk/*.cfg.yml
 !.elasticbeanstalk/*.global.yml
+*.pem
+*.csv
+*.msi
+*.zip
+*.pptx
+.claude/
