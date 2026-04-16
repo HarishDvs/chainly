@@ -1072,7 +1072,7 @@
         </div>
         <div class="chips">
           <span class="chip">Real-time stock monitoring</span>
-          <span class="chip">SNS email alerts</span>
+          <span class="chip">Urgency classification</span>
           <span class="chip">Groq AI risk analysis</span>
           <span class="chip">&lt;20% threshold trigger</span>
         </div>
@@ -1086,8 +1086,8 @@
         <div class="chips">
           <span class="chip">30-day demand prediction</span>
           <span class="chip">Groq trend analysis</span>
-          <span class="chip">Stored in DynamoDB</span>
-          <span class="chip">EventBridge cron trigger</span>
+          <span class="chip">90-day sales history input</span>
+          <span class="chip">Triggered by Agent 1</span>
         </div>
       </div>
       <div class="agent-row rv">
@@ -1099,7 +1099,7 @@
         <div class="chips">
           <span class="chip">Auto-PO generation</span>
           <span class="chip">Groq supplier scoring</span>
-          <span class="chip">PDF saved to S3</span>
+          <span class="chip">Approve / Reject workflow</span>
           <span class="chip">Triggered by Agent 1</span>
         </div>
       </div>
@@ -1107,13 +1107,11 @@
     <div class="infra-bar rv">
       <span class="infra-lbl">Stack</span>
       <div class="infra-flow">
-        <span class="infra-item">API Gateway</span><span class="infra-sep">&rarr;</span>
-        <span class="infra-item">SQS</span><span class="infra-sep">&rarr;</span>
-        <span class="infra-item">Lambda</span><span class="infra-sep">&middot;</span>
-        <span class="infra-item">DynamoDB</span><span class="infra-sep">+</span>
-        <span class="infra-item">S3</span><span class="infra-sep">&middot;</span>
+        <span class="infra-item">EC2 t3.micro</span><span class="infra-sep">&rarr;</span>
+        <span class="infra-item">FastAPI</span><span class="infra-sep">&rarr;</span>
+        <span class="infra-item">LangGraph</span><span class="infra-sep">&middot;</span>
         <span class="infra-item">Groq (Llama 3.3)</span>
-        <span style="font-size:0.7rem;color:var(--dim);margin-left:0.4rem;">1,500 req/day free</span>
+        <span style="font-size:0.7rem;color:var(--dim);margin-left:0.4rem;">500 req/day free</span>
       </div>
     </div>
   </div>
@@ -1140,16 +1138,13 @@
       </div>
       <div class="ac-body">
         <div>
-          <span class="json-lbl">Pipeline — 8 Steps</span>
+          <span class="json-lbl">Pipeline — 5 Steps</span>
           <div class="steps">
-            <div class="step"><div class="step-n">1</div><div class="step-t">API Gateway receives POST with inventory CSV data</div></div>
-            <div class="step"><div class="step-n">2</div><div class="step-t">Message queued in SQS to decouple load</div></div>
-            <div class="step"><div class="step-n">3</div><div class="step-t">Lambda triggered by SQS event</div></div>
-            <div class="step"><div class="step-n">4</div><div class="step-t">Parses CSV, checks stock level vs threshold</div></div>
-            <div class="step"><div class="step-n">5</div><div class="step-t">Calls Groq API with inventory context</div></div>
-            <div class="step"><div class="step-n">6</div><div class="step-t">Groq returns structured risk assessment</div></div>
-            <div class="step"><div class="step-n">7</div><div class="step-t">SNS sends email alert if stock &lt; 20%</div></div>
-            <div class="step"><div class="step-n">8</div><div class="step-t">Log entry written to DynamoDB + CloudWatch</div></div>
+            <div class="step"><div class="step-n">1</div><div class="step-t">User uploads inventory CSV via FastAPI endpoint</div></div>
+            <div class="step"><div class="step-n">2</div><div class="step-t">Parses CSV, calculates stock % vs threshold</div></div>
+            <div class="step"><div class="step-n">3</div><div class="step-t">Calls Groq API with inventory context</div></div>
+            <div class="step"><div class="step-n">4</div><div class="step-t">Groq returns structured risk assessment JSON</div></div>
+            <div class="step"><div class="step-n">5</div><div class="step-t">Critical items trigger Agent 2 + Agent 3 via LangGraph</div></div>
           </div>
         </div>
         <div>
@@ -1177,16 +1172,13 @@
       </div>
       <div class="ac-body">
         <div>
-          <span class="json-lbl">Pipeline — 8 Steps</span>
+          <span class="json-lbl">Pipeline — 5 Steps</span>
           <div class="steps">
-            <div class="step"><div class="step-n">1</div><div class="step-t">Scheduled trigger via EventBridge Cron (free)</div></div>
-            <div class="step"><div class="step-n">2</div><div class="step-t">Lambda reads last 90 days of sales from DynamoDB</div></div>
+            <div class="step"><div class="step-n">1</div><div class="step-t">Triggered by Agent 1 for at-risk items</div></div>
+            <div class="step"><div class="step-n">2</div><div class="step-t">Loads last 90 days of sales history from JSON store</div></div>
             <div class="step"><div class="step-n">3</div><div class="step-t">Formats sales data as JSON context for Groq</div></div>
             <div class="step"><div class="step-n">4</div><div class="step-t">Calls Groq API for 30-day demand prediction</div></div>
-            <div class="step"><div class="step-n">5</div><div class="step-t">Parses structured JSON response from Groq</div></div>
-            <div class="step"><div class="step-n">6</div><div class="step-t">Stores forecast in DynamoDB (TTL: 31 days)</div></div>
-            <div class="step"><div class="step-n">7</div><div class="step-t">Saves HTML forecast chart to S3 dashboard</div></div>
-            <div class="step"><div class="step-n">8</div><div class="step-t">Logs result to CloudWatch</div></div>
+            <div class="step"><div class="step-n">5</div><div class="step-t">Returns forecast with trend, confidence, and daily breakdown</div></div>
           </div>
         </div>
         <div>
@@ -1218,16 +1210,13 @@
       </div>
       <div class="ac-body">
         <div>
-          <span class="json-lbl">Pipeline — 8 Steps</span>
+          <span class="json-lbl">Pipeline — 5 Steps</span>
           <div class="steps">
             <div class="step"><div class="step-n">1</div><div class="step-t">Triggered when Agent 1 flags critical stock-out</div></div>
-            <div class="step"><div class="step-n">2</div><div class="step-t">Reads supplier list + pricing from DynamoDB</div></div>
-            <div class="step"><div class="step-n">3</div><div class="step-t">Reads current forecast from Agent 2 output</div></div>
-            <div class="step"><div class="step-n">4</div><div class="step-t">Calls Groq to score suppliers and select best</div></div>
-            <div class="step"><div class="step-n">5</div><div class="step-t">Generates structured Purchase Order (JSON)</div></div>
-            <div class="step"><div class="step-n">6</div><div class="step-t">Saves PO to DynamoDB with status = PENDING</div></div>
-            <div class="step"><div class="step-n">7</div><div class="step-t">Renders PO as HTML &rarr; saves PDF to S3</div></div>
-            <div class="step"><div class="step-n">8</div><div class="step-t">Sends PO confirmation via SNS email</div></div>
+            <div class="step"><div class="step-n">2</div><div class="step-t">Loads supplier catalog + Agent 2 forecast from state</div></div>
+            <div class="step"><div class="step-n">3</div><div class="step-t">Calls Groq to score suppliers on price, reliability, lead time</div></div>
+            <div class="step"><div class="step-n">4</div><div class="step-t">Generates structured Purchase Orders with quantities and costs</div></div>
+            <div class="step"><div class="step-n">5</div><div class="step-t">Returns POs with PENDING status for Approve / Reject</div></div>
           </div>
         </div>
         <div>
@@ -1302,51 +1291,27 @@
         </thead>
         <tbody>
           <tr>
-            <td>API Gateway HTTP API</td>
-            <td>1M req / month</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:1%"></div></div>&lt;10K req</div></td>
+            <td>EC2 t3.micro</td>
+            <td>750 hrs / month (free tier)</td>
+            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:100%"></div></div>744 hrs/mo</div></td>
             <td class="zero">$0.00</td>
           </tr>
           <tr>
-            <td>AWS Lambda</td>
-            <td>1M inv / month</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:5%"></div></div>&lt;50K inv</div></td>
+            <td>Groq API (Llama 3.3-70b)</td>
+            <td>500 req / day free</td>
+            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:20%"></div></div>&lt;100 req/day</div></td>
             <td class="zero">$0.00</td>
           </tr>
           <tr>
-            <td>Amazon SQS</td>
-            <td>1M msg / month</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:5%"></div></div>&lt;50K msg</div></td>
+            <td>GitHub (source + deploy)</td>
+            <td>Unlimited public repos</td>
+            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:5%"></div></div>1 repo</div></td>
             <td class="zero">$0.00</td>
           </tr>
           <tr>
-            <td>Amazon DynamoDB</td>
-            <td>25 GB storage</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:4%"></div></div>&lt;1 GB</div></td>
-            <td class="zero">$0.00</td>
-          </tr>
-          <tr>
-            <td>Amazon S3</td>
-            <td>5 GB storage</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:10%"></div></div>&lt;500 MB</div></td>
-            <td class="zero">$0.00</td>
-          </tr>
-          <tr>
-            <td>Amazon SNS</td>
-            <td>1M publishes / mo</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:0.1%"></div></div>&lt;1K emails</div></td>
-            <td class="zero">$0.00</td>
-          </tr>
-          <tr>
-            <td>CloudWatch Logs</td>
-            <td>5 GB ingestion</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:2%"></div></div>&lt;100 MB</div></td>
-            <td class="zero">$0.00</td>
-          </tr>
-          <tr>
-            <td>Groq (Llama 3.3) API</td>
-            <td>1,500 req / day</td>
-            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:7%"></div></div>&lt;100 req/day</div></td>
+            <td>EC2 EBS Storage (8 GB)</td>
+            <td>30 GB / month free tier</td>
+            <td><div class="ubar-wrap"><div class="ubar"><div class="ubar-f" style="--w:27%"></div></div>8 GB</div></td>
             <td class="zero">$0.00</td>
           </tr>
           <tr>
@@ -1371,22 +1336,22 @@
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 1</div>
         <div class="tl-title">Infrastructure Setup</div>
-        <div class="tl-desc">AWS account setup, IAM roles, API Gateway HTTP API, SQS queue, S3 bucket, DynamoDB table, Lambda stubs deployed and verified.</div>
+        <div class="tl-desc">AWS EC2 t3.micro provisioned, security groups configured, Python + FastAPI environment set up, GitHub repo connected for deployment.</div>
       </div>
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 2</div>
         <div class="tl-title">Agent 1 &mdash; Inventory + Alert</div>
-        <div class="tl-desc">Lambda reads CSV from S3, checks thresholds, calls Groq API, triggers SNS email alert, logs results to CloudWatch.</div>
+        <div class="tl-desc">FastAPI endpoint accepts CSV upload, parses stock levels, calls Groq API for risk assessment, returns structured at-risk item list.</div>
       </div>
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 3</div>
         <div class="tl-title">Agent 2 + 3 &mdash; Forecast &amp; Supplier</div>
-        <div class="tl-desc">Forecast Agent: Groq 30-day prediction stored in DynamoDB. Supplier Agent: auto-PO via Groq, rendered as PDF and saved to S3.</div>
+        <div class="tl-desc">Forecast Agent: Groq 30-day prediction from 90-day sales history. Supplier Agent: auto-PO generation with supplier scoring via LangGraph pipeline.</div>
       </div>
       <div class="tl-item rv">
         <div class="tl-week"><i class="fa fa-calendar-week"></i> Week 4</div>
-        <div class="tl-title">Dashboard + Testing + Demo</div>
-        <div class="tl-desc">S3 static HTML dashboard, full integration testing with mock data, demo recording, documentation, and final report submission.</div>
+        <div class="tl-title">Frontend + Testing + Demo</div>
+        <div class="tl-desc">HTML/CSS dashboard deployed on EC2, full end-to-end testing with sample and custom CSV data, demo walkthrough, and final report submission.</div>
       </div>
     </div>
   </div>
@@ -1403,28 +1368,28 @@
     <div class="sec-grid">
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-key"></i></div>
-        <div class="sec-title">API Key Authentication</div>
-        <div class="sec-desc">API Gateway requires <code>x-api-key</code> on all requests. Keys stored in AWS Secrets Manager at no cost. No Cognito overhead.</div>
+        <div class="sec-title">API Key in Environment</div>
+        <div class="sec-desc">Groq API key stored in a server-side <code>.env</code> file, never exposed to the client. Loaded at runtime via python-dotenv.</div>
       </div>
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-shield-halved"></i></div>
-        <div class="sec-title">IAM Least Privilege</div>
-        <div class="sec-desc">Each Lambda has its own role scoped exclusively to the specific DynamoDB tables, S3 buckets, and SNS topics it needs.</div>
+        <div class="sec-title">EC2 Security Groups</div>
+        <div class="sec-desc">Inbound rules allow only port 8000 (app) and port 22 (SSH). All other ports blocked at the AWS network layer.</div>
       </div>
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-lock"></i></div>
-        <div class="sec-title">Encryption at Rest</div>
-        <div class="sec-desc">DynamoDB and S3 use AWS-managed default encryption (SSE). Free tier included. No KMS customer key required.</div>
+        <div class="sec-title">No Sensitive Data Stored</div>
+        <div class="sec-desc">No database used — inventory data is processed in-memory per request and discarded. Nothing persisted on disk.</div>
       </div>
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-globe"></i></div>
         <div class="sec-title">Encryption in Transit</div>
-        <div class="sec-desc">All API calls use HTTPS/TLS. API Gateway enforces HTTPS-only. Groq API is also HTTPS. No plaintext data in flight.</div>
+        <div class="sec-desc">All Groq API calls use HTTPS/TLS. No plaintext credentials or data in flight between EC2 and the LLM endpoint.</div>
       </div>
       <div class="sec-card rv">
         <div class="sec-ic"><i class="fa fa-filter"></i></div>
         <div class="sec-title">Input Validation</div>
-        <div class="sec-desc">Lambda validates CSV schema before processing and rejects malformed payloads. SQS dead-letter queue captures failures.</div>
+        <div class="sec-desc">FastAPI validates CSV schema before processing — missing required columns are rejected with a clear error before any LLM call.</div>
       </div>
     </div>
   </div>
@@ -1443,7 +1408,7 @@
         <div class="ds-num">01</div>
         <div class="ds-content">
           <div class="ds-title">Upload inventory data</div>
-          <div class="ds-desc">POST <code>mock_inventory.csv</code> via curl to the API Gateway endpoint</div>
+          <div class="ds-desc">Drag and drop <code>inventory.csv</code> onto the Agent 1 page and click Run Analysis</div>
         </div>
         <div class="ds-icon"><i class="fa fa-upload"></i></div>
       </div>
@@ -1451,7 +1416,7 @@
         <div class="ds-num">02</div>
         <div class="ds-content">
           <div class="ds-title">Agent 1 fires &mdash; risk detected</div>
-          <div class="ds-desc">Groq identifies 3 at-risk items &rarr; SNS email alert arrives</div>
+          <div class="ds-desc">Groq identifies at-risk items with urgency classification and reorder quantities</div>
         </div>
         <div class="ds-icon"><i class="fa fa-bell"></i></div>
       </div>
@@ -1459,7 +1424,7 @@
         <div class="ds-num">03</div>
         <div class="ds-content">
           <div class="ds-title">Agent 2 fires &mdash; forecast generated</div>
-          <div class="ds-desc">Groq predicts 30-day demand &rarr; results stored in DynamoDB</div>
+          <div class="ds-desc">Groq predicts 30-day demand per item &rarr; trend, confidence, and daily breakdown returned</div>
         </div>
         <div class="ds-icon"><i class="fa fa-chart-line"></i></div>
       </div>
@@ -1467,15 +1432,15 @@
         <div class="ds-num">04</div>
         <div class="ds-content">
           <div class="ds-title">Agent 3 fires &mdash; PO created</div>
-          <div class="ds-desc">Groq scores suppliers, selects best &rarr; PO PDF saved to S3</div>
+          <div class="ds-desc">Groq scores suppliers, selects best match &rarr; Purchase Orders generated with full cost breakdown</div>
         </div>
-        <div class="ds-icon"><i class="fa fa-file-pdf"></i></div>
+        <div class="ds-icon"><i class="fa fa-file-contract"></i></div>
       </div>
       <div class="demo-step">
         <div class="ds-num">05</div>
         <div class="ds-content">
-          <div class="ds-title">View dashboard</div>
-          <div class="ds-desc">Open S3 HTML dashboard &mdash; all alerts, forecasts, and POs in one view</div>
+          <div class="ds-title">Approve or Reject POs</div>
+          <div class="ds-desc">Review each Purchase Order on the Agent 3 page and approve or reject with one click</div>
         </div>
         <div class="ds-icon"><i class="fa fa-display"></i></div>
       </div>
@@ -1484,10 +1449,10 @@
     <div class="sh-tag rv" style="margin-bottom:1.2rem;">Key Takeaways</div>
     <div class="takeaways">
       <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">3 agents cover the full logistics workflow end-to-end</div></div>
-      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">100% AWS Free Tier &mdash; $0/month guaranteed</div></div>
-      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">4-week delivery is realistic for a 2-person team</div></div>
-      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">Simple API key auth &mdash; straightforward to demo live</div></div>
-      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">Fully documented and testable with mock data</div></div>
+      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">Deployed on AWS EC2 &mdash; live and accessible via public IP</div></div>
+      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">LangGraph orchestrates agent pipeline with conditional routing</div></div>
+      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">Groq free tier &mdash; fast LLM inference at $0/month</div></div>
+      <div class="tk-card rv"><div class="tk-check"><i class="fa fa-circle-check"></i></div><div class="tk-text">Upload any CSV &mdash; fully testable with real or custom data</div></div>
     </div>
   </div>
 </section>
