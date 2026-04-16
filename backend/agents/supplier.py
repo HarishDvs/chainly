@@ -1,20 +1,21 @@
 """
 Agent 3 — Supplier Agent
-Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Orders via Gemini.
+Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Orders via Groq.
 """
 import json
 from datetime import datetime
-from google import genai
+from groq import Groq
 from ..state import AgentState
 
 
-def _call_gemini(api_key: str, prompt: str) -> str:
-    client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model="gemini-2.0-flash",
-        contents=prompt,
+def _call_groq(api_key: str, prompt: str) -> str:
+    client = Groq(api_key=api_key)
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.1,
     )
-    return response.text
+    return response.choices[0].message.content
 
 
 def supplier_agent(state: AgentState) -> AgentState:
@@ -75,16 +76,16 @@ Return ONLY valid JSON, no markdown, no explanation:
 }}"""
 
     try:
-        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
+        raw = _call_groq(state["groq_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
                 raw = raw[4:]
         result = json.loads(raw.strip())
     except json.JSONDecodeError as e:
-        return {**state, "agent3_error": f"Gemini returned invalid JSON: {e}", "agent3_raw": raw}
+        return {**state, "agent3_error": f"LLM returned invalid JSON: {e}", "agent3_raw": raw}
     except Exception as e:
-        return {**state, "agent3_error": f"Gemini call failed: {e}"}
+        return {**state, "agent3_error": f"LLM call failed: {e}"}
 
     # Stamp with timestamp
     ts = datetime.now().strftime("%Y%m%d%H%M%S")

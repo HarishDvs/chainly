@@ -1,26 +1,27 @@
 """
 Agent 1 — Inventory + Alert Agent
-Reads inventory CSV, identifies at-risk items via Gemini, returns structured assessment.
+Reads inventory CSV, identifies at-risk items via Groq, returns structured assessment.
 """
 import json
 import io
 import pandas as pd
-from google import genai
+from groq import Groq
 from ..state import AgentState
 
 
-def _call_gemini(api_key: str, prompt: str) -> str:
-    client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model="gemini-2.0-flash",
-        contents=prompt,
+def _call_groq(api_key: str, prompt: str) -> str:
+    client = Groq(api_key=api_key)
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.1,
     )
-    return response.text
+    return response.choices[0].message.content
 
 
 def inventory_agent(state: AgentState) -> AgentState:
     """
-    Reads inventory data from state, calls Gemini to assess risk,
+    Reads inventory data from state, calls Groq to assess risk,
     returns updated state with alerts list and at-risk items.
     """
     threshold = state.get("threshold", 20)
@@ -72,16 +73,16 @@ Return ONLY valid JSON, no markdown, no explanation:
 }}"""
 
     try:
-        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
+        raw = _call_groq(state["groq_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
                 raw = raw[4:]
         result = json.loads(raw.strip())
     except json.JSONDecodeError as e:
-        return {**state, "agent1_error": f"Gemini returned invalid JSON: {e}", "agent1_raw": raw}
+        return {**state, "agent1_error": f"LLM returned invalid JSON: {e}", "agent1_raw": raw}
     except Exception as e:
-        return {**state, "agent1_error": f"Gemini call failed: {e}"}
+        return {**state, "agent1_error": f"LLM call failed: {e}"}
 
     # Determine if Agent 3 should be triggered (any critical items)
     critical_items = [i for i in result.get("at_risk", []) if i.get("urgency") == "critical"]

@@ -46,7 +46,7 @@ app.add_middleware(
 )
 
 DATA_DIR = Path(__file__).parent / "data" / "sample"
-GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
+GROQ_KEY = os.getenv("GROQ_API_KEY", "")
 THRESHOLD = int(os.getenv("LOW_STOCK_THRESHOLD", "20"))
 
 
@@ -74,7 +74,7 @@ class ForecastRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "gemini_configured": bool(GEMINI_KEY and GEMINI_KEY != "your_new_key_here"),
+        "groq_configured": bool(GROQ_KEY),
     }
 
 
@@ -85,8 +85,8 @@ async def agent1_analyze(file: UploadFile = File(...)):
     Upload an inventory CSV. Runs Agent 1 (+ Agent 2 + Agent 3 if critical items).
     Returns full pipeline result.
     """
-    if not GEMINI_KEY or GEMINI_KEY == "your_new_key_here":
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not configured in .env")
+    if not GROQ_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not configured in .env")
 
     content = await file.read()
     try:
@@ -95,7 +95,7 @@ async def agent1_analyze(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="File must be UTF-8 encoded CSV")
 
     initial_state = {
-        "gemini_api_key": GEMINI_KEY,
+        "groq_api_key": GROQ_KEY,
         "threshold": THRESHOLD,
         "inventory_csv": csv_text,
         "sales_history": _load_sales_history(),
@@ -131,8 +131,8 @@ async def agent2_forecast(body: ForecastRequest):
     """
     Run just the forecast agent against stored sales history.
     """
-    if not GEMINI_KEY or GEMINI_KEY == "your_new_key_here":
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not configured in .env")
+    if not GROQ_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not configured in .env")
 
     history = _load_sales_history()
     if body.item_ids:
@@ -140,7 +140,7 @@ async def agent2_forecast(body: ForecastRequest):
 
     from .agents.forecast import forecast_agent
     state = {
-        "gemini_api_key": GEMINI_KEY,
+        "groq_api_key": GROQ_KEY,
         "sales_history": history,
         "at_risk_items": [],
         "inventory_df": [],

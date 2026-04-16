@@ -1,24 +1,25 @@
 """
 Agent 2 — Forecast Agent
-Reads 90-day sales history, calls Gemini for 30-day demand forecast.
+Reads 90-day sales history, calls Groq for 30-day demand forecast.
 """
 import json
-from google import genai
+from groq import Groq
 from ..state import AgentState
 
 
-def _call_gemini(api_key: str, prompt: str) -> str:
-    client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model="gemini-2.0-flash",
-        contents=prompt,
+def _call_groq(api_key: str, prompt: str) -> str:
+    client = Groq(api_key=api_key)
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.2,
     )
-    return response.text
+    return response.choices[0].message.content
 
 
 def forecast_agent(state: AgentState) -> AgentState:
     """
-    Uses sales history from state to generate a 30-day demand forecast via Gemini.
+    Uses sales history from state to generate a 30-day demand forecast via Groq.
     """
     sales_history = state.get("sales_history", {})
     if not sales_history:
@@ -85,16 +86,16 @@ Return ONLY valid JSON, no markdown, no explanation:
 Include all 30 days in daily_forecast for each item."""
 
     try:
-        raw = _call_gemini(state["gemini_api_key"], prompt).strip()
+        raw = _call_groq(state["groq_api_key"], prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
                 raw = raw[4:]
         result = json.loads(raw.strip())
     except json.JSONDecodeError as e:
-        return {**state, "agent2_error": f"Gemini returned invalid JSON: {e}", "agent2_raw": raw}
+        return {**state, "agent2_error": f"LLM returned invalid JSON: {e}", "agent2_raw": raw}
     except Exception as e:
-        return {**state, "agent2_error": f"Gemini call failed: {e}"}
+        return {**state, "agent2_error": f"LLM call failed: {e}"}
 
     return {
         **state,

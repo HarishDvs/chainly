@@ -7,7 +7,7 @@ from typing_extensions import TypedDict
 
 class AgentState(TypedDict, total=False):
     # Config
-    gemini_api_key: str
+    groq_api_key: str
     threshold: int                  # low-stock threshold %
 
     # Agent 1 inputs / outputs
