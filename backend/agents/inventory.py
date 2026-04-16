@@ -16,7 +16,7 @@ def inventory_agent(state: AgentState) -> AgentState:
     returns updated state with alerts list and at-risk items.
     """
     llm = ChatGoogleGenerativeAI(
-        model="gemini-1.5-flash",
+        model="gemini-2.0-flash",
         google_api_key=state["gemini_api_key"],
         temperature=0.1,
     )
