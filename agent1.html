@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 1 — Inventory + Alert</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root {
+    --bg:#0c0b09;--bg2:#111009;--card:#1c1a13;--card2:#222018;
+    --amber:#d4821a;--amber2:#f0a030;--amber3:#f5c06a;
+    --sage2:#7aa86e;--red:#c0392b;--red2:#e74c3c;
+    --border:rgba(212,130,26,0.14);--border2:rgba(212,130,26,0.28);
+    --text:#ede8df;--muted:#8a7e6e;--dim:#4a4235;
+    --nav-bg:rgba(12,11,9,0.92);
+  }
+  html[data-theme="light"] {
+    --bg:#faf7f2;--bg2:#f2ebe0;--card:#fff;--card2:#faf7f2;
+    --amber:#b86810;--amber2:#d4821a;--amber3:#c87820;
+    --sage2:#4a7840;--red:#c0392b;--red2:#e74c3c;
+    --border:rgba(180,100,15,0.18);--border2:rgba(180,100,15,0.35);
+    --text:#1c1610;--muted:#6b5640;--dim:#b8a080;
+    --nav-bg:rgba(250,247,242,0.94);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+
+  nav{position:fixed;top:0;width:100%;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 2rem;background:var(--nav-bg);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);z-index:100;transition:background .3s}
+  .nav-left{display:flex;align-items:center;gap:1rem}
+  .nav-back{color:var(--muted);text-decoration:none;font-size:.78rem;display:flex;align-items:center;gap:.4rem;transition:color .2s}
+  .nav-back:hover{color:var(--amber2)}
+  .nav-title{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber)}
+  .nav-right{display:flex;align-items:center;gap:.75rem}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--sage2);box-shadow:0 0 6px var(--sage2)}
+  .status-label{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.1em}
+  .theme-btn{width:32px;height:32px;border-radius:5px;border:1px solid var(--border2);background:rgba(212,130,26,.07);color:var(--amber);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:background .2s}
+  .theme-btn:hover{background:rgba(212,130,26,.15)}
+
+  main{max-width:1000px;margin:0 auto;padding:80px 2rem 4rem}
+
+  .page-header{margin-bottom:2.5rem}
+  .page-tag{font-family:'IBM Plex Mono',monospace;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
+  .page-tag::before{content:'';display:inline-block;width:16px;height:1px;background:var(--amber)}
+  .page-title{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.4rem}
+  .page-desc{font-size:.88rem;color:var(--muted);line-height:1.6}
+
+  /* Upload zone */
+  .upload-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:2rem;margin-bottom:1.5rem}
+  .upload-zone{border:2px dashed var(--border2);border-radius:8px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:border-color .3s,background .3s;position:relative}
+  .upload-zone:hover,.upload-zone.drag{border-color:var(--amber2);background:rgba(212,130,26,.04)}
+  .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .upload-icon{font-size:2rem;color:var(--amber);opacity:.6;margin-bottom:.8rem}
+  .upload-text{font-size:.88rem;color:var(--muted)}
+  .upload-text strong{color:var(--amber2)}
+  .upload-hint{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--dim);margin-top:.4rem;letter-spacing:.06em}
+
+  .upload-actions{display:flex;gap:.8rem;margin-top:1.2rem;align-items:center}
+  .btn{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:.65rem 1.4rem;border-radius:5px;border:none;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:.5rem}
+  .btn-primary{background:var(--amber);color:#0c0b09;font-weight:700}
+  .btn-primary:hover{background:var(--amber2)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed}
+  .btn-outline{background:transparent;border:1px solid var(--border2);color:var(--muted)}
+  .btn-outline:hover{border-color:var(--amber);color:var(--amber2)}
+  .file-name{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* Settings row */
+  .settings-row{display:flex;align-items:center;gap:1.5rem;padding:1rem 0 0;border-top:1px solid var(--border);margin-top:1.2rem}
+  .setting-item{display:flex;align-items:center;gap:.6rem}
+  .setting-label{font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .setting-input{background:var(--card2);border:1px solid var(--border2);color:var(--text);padding:.35rem .7rem;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:.8rem;width:80px;outline:none}
+  .setting-input:focus{border-color:var(--amber)}
+
+  /* Loading state */
+  .loading-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:2.5rem;text-align:center;display:none}
+  .loading-card.show{display:block}
+  .spinner{width:40px;height:40px;border:2px solid var(--border2);border-top-color:var(--amber2);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1.2rem}
+  .loading-steps{display:flex;flex-direction:column;gap:.5rem;max-width:320px;margin:.8rem auto 0;text-align:left}
+  .loading-step{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--dim);display:flex;align-items:center;gap:.6rem;transition:color .3s}
+  .loading-step.active{color:var(--amber2)}
+  .loading-step.done{color:var(--sage2)}
+  .loading-step i{width:14px;text-align:center}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Results */
+  .results{display:none}
+  .results.show{display:block}
+
+  /* Summary bar */
+  .summary-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.5rem}
+  .summary-stat{background:var(--card);padding:1.2rem 1.4rem;transition:background .2s}
+  .summary-stat:hover{background:var(--card2)}
+  .ss-num{font-family:'IBM Plex Mono',monospace;font-size:1.8rem;font-weight:700;color:var(--amber2);line-height:1;margin-bottom:.3rem}
+  .ss-num.red{color:var(--red2)}
+  .ss-num.green{color:var(--sage2)}
+  .ss-label{font-size:.7rem;color:var(--muted);letter-spacing:.06em}
+
+  /* Section header */
+  .sec-hd{display:flex;align-items:center;justify-content:space-between;margin:2rem 0 1rem}
+  .sec-title{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+  .badge{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2rem .6rem;border-radius:3px;letter-spacing:.08em}
+  .badge-red{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.3);color:var(--red2)}
+  .badge-amber{background:rgba(212,130,26,.1);border:1px solid var(--border2);color:var(--amber2)}
+  .badge-green{background:rgba(122,168,110,.1);border:1px solid rgba(122,168,110,.25);color:var(--sage2)}
+
+  /* Alert cards */
+  .alert-grid{display:flex;flex-direction:column;gap:.8rem}
+  .alert-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.4rem 1.6rem;display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:start;transition:border-color .3s}
+  .alert-card:hover{border-color:var(--border2)}
+  .alert-card.critical{border-left:3px solid var(--red2)}
+  .alert-card.high{border-left:3px solid var(--amber2)}
+  .alert-card.medium{border-left:3px solid var(--sage2)}
+  .ac-item-id{font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--amber);letter-spacing:.15em;margin-bottom:.3rem}
+  .ac-item-name{font-size:.95rem;font-weight:600;margin-bottom:.4rem}
+  .ac-reason{font-size:.8rem;color:var(--muted);line-height:1.5;margin-bottom:.8rem}
+  .ac-meta{display:flex;gap:.6rem;flex-wrap:wrap}
+  .ac-chip{font-family:'IBM Plex Mono',monospace;font-size:.62rem;padding:.18rem .55rem;border-radius:3px;background:rgba(212,130,26,.07);border:1px solid var(--border);color:var(--muted)}
+  .ac-right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem}
+  .stock-bar-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem}
+  .stock-pct{font-family:'IBM Plex Mono',monospace;font-size:1.2rem;font-weight:700}
+  .pct-critical{color:var(--red2)} .pct-high{color:var(--amber2)} .pct-medium{color:var(--sage2)}
+  .stock-bar{width:100px;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}
+  .stock-bar-fill{height:100%;border-radius:3px;transition:width 1s ease}
+  .fill-critical{background:var(--red2)} .fill-high{background:var(--amber2)} .fill-medium{background:var(--sage2)}
+  .order-rec{font-size:.75rem;color:var(--muted);margin-top:.2rem}
+  .order-rec strong{color:var(--text)}
+
+  /* AI Summary */
+  .ai-summary{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.4rem 1.6rem;display:flex;gap:1rem;align-items:flex-start}
+  .ai-icon{width:32px;height:32px;border-radius:6px;background:rgba(212,130,26,.1);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;color:var(--amber);font-size:.8rem;flex-shrink:0}
+  .ai-text{font-size:.85rem;color:var(--muted);line-height:1.6}
+  .ai-label{font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem}
+
+  /* Error */
+  .error-card{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.3);border-radius:8px;padding:1.2rem 1.6rem;display:none;color:var(--red2);font-size:.85rem}
+  .error-card.show{display:flex;align-items:flex-start;gap:.8rem}
+
+  /* PO notice */
+  .po-notice{background:rgba(122,168,110,.07);border:1px solid rgba(122,168,110,.2);border-radius:8px;padding:1.2rem 1.6rem;display:none;align-items:center;gap:.8rem;margin-top:1rem}
+  .po-notice.show{display:flex}
+  .po-notice-text{font-size:.83rem;color:var(--sage2)}
+  .po-link{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--amber);text-decoration:none;margin-left:auto;border:1px solid var(--border2);padding:.25rem .7rem;border-radius:4px}
+  .po-link:hover{border-color:var(--amber);background:rgba(212,130,26,.08)}
+
+  @media(max-width:640px){.summary-bar{grid-template-columns:repeat(2,1fr)}.upload-actions{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-left">
+    <a href="index.html" class="nav-back"><i class="fa fa-arrow-left"></i> Home</a>
+    <span style="color:var(--dim)">|</span>
+    <span class="nav-title">Agent 01 — Inventory + Alert</span>
+  </div>
+  <div class="nav-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-label" id="statusLabel">CONNECTING...</span>
+    <button class="theme-btn" id="themeBtn"><i class="fa fa-moon" id="themeIcon"></i></button>
+  </div>
+</nav>
+
+<main>
+  <div class="page-header">
+    <div class="page-tag">Agent 01</div>
+    <h1 class="page-title">Inventory + Alert Agent</h1>
+    <p class="page-desc">Upload your inventory CSV. Gemini AI analyzes stock levels, identifies at-risk items, and generates reorder recommendations. Critical items automatically trigger the Supplier Agent.</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-card">
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".csv">
+      <div class="upload-icon"><i class="fa fa-file-csv"></i></div>
+      <div class="upload-text"><strong>Drop your CSV here</strong> or click to browse</div>
+      <div class="upload-hint">Required columns: item_id, item_name, current_stock, reorder_point, max_stock</div>
+    </div>
+    <div class="upload-actions">
+      <span class="file-name" id="fileName">No file selected</span>
+      <button class="btn btn-outline" id="sampleBtn"><i class="fa fa-download"></i> Load Sample</button>
+      <button class="btn btn-primary" id="analyzeBtn" disabled><i class="fa fa-robot"></i> Run Analysis</button>
+    </div>
+    <div class="settings-row">
+      <div class="setting-item">
+        <span class="setting-label">Alert Threshold</span>
+        <input type="number" class="setting-input" id="threshold" value="20" min="1" max="100">
+        <span style="font-size:.75rem;color:var(--muted)">% of max stock</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-card" id="errorCard">
+    <i class="fa fa-circle-exclamation"></i>
+    <span id="errorMsg"></span>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-card" id="loadingCard">
+    <div class="spinner"></div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em">ANALYZING INVENTORY...</div>
+    <div class="loading-steps">
+      <div class="loading-step active" id="step1"><i class="fa fa-circle-notch fa-spin"></i> Parsing CSV data</div>
+      <div class="loading-step" id="step2"><i class="fa fa-circle"></i> Sending to Gemini AI</div>
+      <div class="loading-step" id="step3"><i class="fa fa-circle"></i> Processing risk assessment</div>
+      <div class="loading-step" id="step4"><i class="fa fa-circle"></i> Triggering downstream agents</div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+    <div class="summary-bar">
+      <div class="summary-stat"><div class="ss-num" id="totalItems">—</div><div class="ss-label">Items Checked</div></div>
+      <div class="summary-stat"><div class="ss-num red" id="atRiskCount">—</div><div class="ss-label">At Risk</div></div>
+      <div class="summary-stat"><div class="ss-num red" id="criticalCount">—</div><div class="ss-label">Critical</div></div>
+      <div class="summary-stat"><div class="ss-num green" id="okCount">—</div><div class="ss-label">Healthy</div></div>
+    </div>
+
+    <div class="ai-summary" id="aiSummary">
+      <div class="ai-icon"><i class="fa fa-robot"></i></div>
+      <div><div class="ai-label">Gemini Assessment</div><div class="ai-text" id="summaryText"></div></div>
+    </div>
+
+    <div class="sec-hd">
+      <span class="sec-title">At-Risk Items</span>
+      <span class="badge badge-red" id="riskBadge"></span>
+    </div>
+    <div class="alert-grid" id="alertGrid"></div>
+
+    <div class="po-notice" id="poNotice">
+      <i class="fa fa-circle-check" style="color:var(--sage2)"></i>
+      <span class="po-notice-text">Critical items detected — Supplier Agent triggered. Purchase Orders have been generated.</span>
+      <a href="agent3.html" class="po-link">View POs <i class="fa fa-arrow-right"></i></a>
+    </div>
+  </div>
+</main>
+
+<script>
+  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://127.0.0.1:8000' : '';
+  let selectedFile = null;
+  let lastResult = null;
+
+  // Theme
+  const html = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  const themeIcon = document.getElementById('themeIcon');
+  const saved = localStorage.getItem('lip-theme') || 'dark';
+  applyTheme(saved);
+  themeBtn.onclick = () => { const n = html.dataset.theme==='light'?'dark':'light'; applyTheme(n); localStorage.setItem('lip-theme',n); };
+  function applyTheme(t){ html.dataset.theme=t; themeIcon.className=t==='light'?'fa fa-sun':'fa fa-moon'; }
+
+  // Server status
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      document.getElementById('statusDot').style.background = d.gemini_configured ? 'var(--sage2)' : 'var(--amber2)';
+      document.getElementById('statusLabel').textContent = d.gemini_configured ? 'GEMINI READY' : 'KEY MISSING';
+    } catch {
+      document.getElementById('statusDot').style.background = 'var(--red2)';
+      document.getElementById('statusLabel').textContent = 'OFFLINE';
+    }
+  }
+  checkHealth();
+
+  // File input
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const fileName = document.getElementById('fileName');
+
+  fileInput.onchange = e => setFile(e.target.files[0]);
+
+  dropZone.ondragover = e => { e.preventDefault(); dropZone.classList.add('drag'); };
+  dropZone.ondragleave = () => dropZone.classList.remove('drag');
+  dropZone.ondrop = e => { e.preventDefault(); dropZone.classList.remove('drag'); setFile(e.dataTransfer.files[0]); };
+
+  function setFile(f) {
+    if (!f) return;
+    selectedFile = f;
+    fileName.textContent = f.name;
+    analyzeBtn.disabled = false;
+  }
+
+  // Sample data
+  document.getElementById('sampleBtn').onclick = async () => {
+    try {
+      const r = await fetch(`${API}/api/sample-inventory`);
+      const d = await r.json();
+      const blob = new Blob([d.csv], {type:'text/csv'});
+      setFile(new File([blob], 'sample_inventory.csv', {type:'text/csv'}));
+    } catch(e) { showError('Could not load sample: ' + e.message); }
+  };
+
+  // Analyze
+  analyzeBtn.onclick = async () => {
+    if (!selectedFile) return;
+    hideError(); hideResults();
+    showLoading(true);
+    stepProgress(1);
+
+    const form = new FormData();
+    form.append('file', selectedFile);
+
+    // Simulate step progression
+    setTimeout(() => stepProgress(2), 600);
+    setTimeout(() => stepProgress(3), 1800);
+
+    try {
+      const r = await fetch(`${API}/api/agent1/analyze`, { method:'POST', body:form });
+      stepProgress(4);
+      if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Server error'); }
+      const data = await r.json();
+      lastResult = data;
+      showLoading(false);
+      renderResults(data);
+    } catch(e) {
+      showLoading(false);
+      showError(e.message);
+    }
+  };
+
+  function stepProgress(n) {
+    ['step1','step2','step3','step4'].forEach((id,i) => {
+      const el = document.getElementById(id);
+      const icon = el.querySelector('i');
+      if (i+1 < n) { el.className='loading-step done'; icon.className='fa fa-circle-check'; }
+      else if (i+1 === n) { el.className='loading-step active'; icon.className='fa fa-circle-notch fa-spin'; }
+      else { el.className='loading-step'; icon.className='fa fa-circle'; }
+    });
+  }
+
+  function showLoading(v) { document.getElementById('loadingCard').className = v ? 'loading-card show' : 'loading-card'; }
+  function showError(msg) { const c=document.getElementById('errorCard'); c.className='error-card show'; document.getElementById('errorMsg').textContent=msg; }
+  function hideError() { document.getElementById('errorCard').className='error-card'; }
+  function hideResults() { document.getElementById('results').className='results'; }
+
+  function renderResults(data) {
+    const a1 = data.agent1;
+    if (a1.error) { showError('Agent 1: ' + a1.error); return; }
+
+    const atRisk = a1.at_risk || [];
+    const critical = a1.critical || [];
+    const total = a1.result?.total_items_checked || 0;
+
+    document.getElementById('totalItems').textContent = total;
+    document.getElementById('atRiskCount').textContent = atRisk.length;
+    document.getElementById('criticalCount').textContent = critical.length;
+    document.getElementById('okCount').textContent = Math.max(0, total - atRisk.length);
+    document.getElementById('summaryText').textContent = a1.result?.summary || 'Analysis complete.';
+    document.getElementById('riskBadge').textContent = atRisk.length + ' items';
+    document.getElementById('riskBadge').className = 'badge ' + (atRisk.length > 0 ? 'badge-red' : 'badge-green');
+
+    const grid = document.getElementById('alertGrid');
+    grid.innerHTML = '';
+
+    if (atRisk.length === 0) {
+      grid.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--sage2);font-size:.88rem">All inventory levels are healthy.</div>';
+    } else {
+      atRisk.forEach(item => {
+        const urgency = item.urgency || 'medium';
+        const pct = item.stock_pct || 0;
+        const fillClass = urgency === 'critical' ? 'fill-critical' : urgency === 'high' ? 'fill-high' : 'fill-medium';
+        const pctClass = urgency === 'critical' ? 'pct-critical' : urgency === 'high' ? 'pct-high' : 'pct-medium';
+
+        const card = document.createElement('div');
+        card.className = `alert-card ${urgency}`;
+        card.innerHTML = `
+          <div>
+            <div class="ac-item-id">${item.item_id}</div>
+            <div class="ac-item-name">${item.item_name}</div>
+            <div class="ac-reason">${item.reason || ''}</div>
+            <div class="ac-meta">
+              <span class="ac-chip">Stock: ${item.current_stock} units</span>
+              <span class="ac-chip">Reorder at: ${item.reorder_point}</span>
+              <span class="badge badge-${urgency==='critical'?'red':urgency==='high'?'amber':'green'}">${urgency.toUpperCase()}</span>
+            </div>
+          </div>
+          <div class="ac-right">
+            <div class="stock-bar-wrap">
+              <span class="stock-pct ${pctClass}">${pct}%</span>
+              <div class="stock-bar"><div class="stock-bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+            </div>
+            <div class="order-rec">Order <strong>${item.recommended_order_qty || '?'} units</strong></div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    if (data.agent3?.triggered) document.getElementById('poNotice').className = 'po-notice show';
+    document.getElementById('results').className = 'results show';
+  }
+</script>
+</body>
+</html>

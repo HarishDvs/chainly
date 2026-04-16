@@ -1,0 +1,99 @@
+"""
+Agent 3 — Supplier Agent
+Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Orders via Gemini.
+"""
+import json
+from datetime import datetime
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.messages import HumanMessage
+from ..state import AgentState
+
+
+def supplier_agent(state: AgentState) -> AgentState:
+    """
+    For each critical item, selects the best supplier and generates a Purchase Order.
+    """
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-1.5-flash",
+        google_api_key=state["gemini_api_key"],
+        temperature=0.1,
+    )
+
+    critical_items = state.get("critical_items", [])
+    at_risk_items = state.get("at_risk_items", [])
+    suppliers = state.get("suppliers", [])
+    forecasts = state.get("forecasts", [])
+
+    # Use critical items if available, otherwise all at-risk
+    items_to_order = critical_items if critical_items else at_risk_items
+    if not items_to_order:
+        return {**state, "agent3_error": "No items to order.", "purchase_orders": []}
+    if not suppliers:
+        return {**state, "agent3_error": "No supplier data provided.", "purchase_orders": []}
+
+    # Build forecast lookup
+    forecast_lookup = {f["item_id"]: f for f in forecasts} if forecasts else {}
+
+    prompt = f"""You are a procurement AI assistant for a warehouse operation.
+
+Items requiring immediate reorder:
+{json.dumps(items_to_order, indent=2)}
+
+Available suppliers:
+{json.dumps(suppliers, indent=2)}
+
+30-day demand forecasts (use to size order quantity):
+{json.dumps(list(forecast_lookup.values()), indent=2) if forecast_lookup else "Not available — use recommended_order_qty from item data."}
+
+For each item:
+1. Select the best supplier from those who stock it (consider: price, reliability_score, lead_time_days)
+2. Calculate order quantity = max(recommended_order_qty, total_predicted_30d if available)
+3. Generate a purchase order
+
+Return ONLY valid JSON, no markdown, no explanation:
+{{
+  "purchase_orders": [
+    {{
+      "po_number": "PO-2025-001",
+      "item_id": "...",
+      "item_name": "...",
+      "selected_supplier_id": "...",
+      "selected_supplier_name": "...",
+      "selection_reason": "...",
+      "order_qty": 0,
+      "unit_price": 0.0,
+      "total_cost": 0.0,
+      "estimated_delivery_days": 0,
+      "urgency": "critical|high|medium",
+      "status": "PENDING"
+    }}
+  ],
+  "total_order_value": 0.0,
+  "summary": "..."
+}}"""
+
+    try:
+        response = llm.invoke([HumanMessage(content=prompt)])
+        raw = response.content.strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        result = json.loads(raw.strip())
+    except json.JSONDecodeError as e:
+        return {**state, "agent3_error": f"Gemini returned invalid JSON: {e}", "agent3_raw": raw}
+    except Exception as e:
+        return {**state, "agent3_error": f"Gemini call failed: {e}"}
+
+    # Stamp with timestamp
+    ts = datetime.now().strftime("%Y%m%d%H%M%S")
+    for i, po in enumerate(result.get("purchase_orders", []), 1):
+        po["po_number"] = f"PO-{ts}-{i:03d}"
+        po["created_at"] = datetime.now().isoformat()
+
+    return {
+        **state,
+        "agent3_result": result,
+        "purchase_orders": result.get("purchase_orders", []),
+        "agent3_error": None,
+    }

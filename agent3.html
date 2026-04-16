@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 3 — Supplier Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root{--bg:#0c0b09;--bg2:#111009;--card:#1c1a13;--card2:#222018;--amber:#d4821a;--amber2:#f0a030;--amber3:#f5c06a;--sage2:#7aa86e;--red2:#e74c3c;--border:rgba(212,130,26,0.14);--border2:rgba(212,130,26,0.28);--text:#ede8df;--muted:#8a7e6e;--dim:#4a4235;--nav-bg:rgba(12,11,9,0.92)}
+  html[data-theme="light"]{--bg:#faf7f2;--bg2:#f2ebe0;--card:#fff;--card2:#faf7f2;--amber:#b86810;--amber2:#d4821a;--amber3:#c87820;--sage2:#4a7840;--red2:#c0392b;--border:rgba(180,100,15,0.18);--border2:rgba(180,100,15,0.35);--text:#1c1610;--muted:#6b5640;--dim:#b8a080;--nav-bg:rgba(250,247,242,0.94)}
+  *{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+  nav{position:fixed;top:0;width:100%;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 2rem;background:var(--nav-bg);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);z-index:100;transition:background .3s}
+  .nav-left{display:flex;align-items:center;gap:1rem}
+  .nav-back{color:var(--muted);text-decoration:none;font-size:.78rem;display:flex;align-items:center;gap:.4rem;transition:color .2s}.nav-back:hover{color:var(--amber2)}
+  .nav-title{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber)}
+  .nav-right{display:flex;align-items:center;gap:.75rem}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--sage2);box-shadow:0 0 6px var(--sage2)}
+  .status-label{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.1em}
+  .theme-btn{width:32px;height:32px;border-radius:5px;border:1px solid var(--border2);background:rgba(212,130,26,.07);color:var(--amber);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:background .2s}.theme-btn:hover{background:rgba(212,130,26,.15)}
+  main{max-width:1000px;margin:0 auto;padding:80px 2rem 4rem}
+  .page-tag{font-family:'IBM Plex Mono',monospace;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
+  .page-tag::before{content:'';display:inline-block;width:16px;height:1px;background:var(--amber)}
+  .page-title{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.4rem}
+  .page-desc{font-size:.88rem;color:var(--muted);line-height:1.6;margin-bottom:2.5rem}
+  .btn{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:.65rem 1.4rem;border-radius:5px;border:none;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.5rem}
+  .btn-primary{background:var(--amber);color:#0c0b09;font-weight:700}.btn-primary:hover{background:var(--amber2)}.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+  .btn-outline{background:transparent;border:1px solid var(--border2);color:var(--muted)}.btn-outline:hover{border-color:var(--amber);color:var(--amber2)}
+  .btn-approve{background:rgba(122,168,110,.12);border:1px solid rgba(122,168,110,.3);color:var(--sage2);font-family:'IBM Plex Mono',monospace;font-size:.65rem;letter-spacing:.08em;padding:.4rem .9rem;border-radius:4px;cursor:pointer;transition:all .2s}.btn-approve:hover{background:rgba(122,168,110,.22)}
+  .btn-reject{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.25);color:var(--red2);font-family:'IBM Plex Mono',monospace;font-size:.65rem;letter-spacing:.08em;padding:.4rem .9rem;border-radius:4px;cursor:pointer;transition:all .2s}.btn-reject:hover{background:rgba(192,57,43,.2)}
+
+  /* Upload trigger */
+  .trigger-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.8rem;margin-bottom:1.5rem}
+  .trigger-desc{font-size:.85rem;color:var(--muted);margin-bottom:1.2rem;line-height:1.6}
+  .upload-zone{border:2px dashed var(--border2);border-radius:8px;padding:2rem;text-align:center;cursor:pointer;transition:all .3s;position:relative;margin-bottom:1rem}
+  .upload-zone:hover,.upload-zone.drag{border-color:var(--amber2);background:rgba(212,130,26,.04)}
+  .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .upload-icon{font-size:1.6rem;color:var(--amber);opacity:.6;margin-bottom:.6rem}
+  .upload-text{font-size:.85rem;color:var(--muted)}.upload-text strong{color:var(--amber2)}
+  .upload-actions{display:flex;gap:.8rem;align-items:center}
+  .file-name{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* Loading */
+  .loading-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:2.5rem;text-align:center;display:none}.loading-card.show{display:block}
+  .spinner{width:40px;height:40px;border:2px solid var(--border2);border-top-color:var(--amber2);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-steps{display:flex;flex-direction:column;gap:.4rem;max-width:300px;margin:.8rem auto 0;text-align:left}
+  .loading-step{font-family:'IBM Plex Mono',monospace;font-size:.66rem;color:var(--dim);display:flex;align-items:center;gap:.5rem;transition:color .3s}
+  .loading-step.active{color:var(--amber2)}.loading-step.done{color:var(--sage2)}
+
+  /* Error */
+  .error-card{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.3);border-radius:8px;padding:1.2rem 1.6rem;display:none;color:var(--red2);font-size:.85rem;gap:.8rem}.error-card.show{display:flex;align-items:flex-start}
+
+  /* Results */
+  .results{display:none}.results.show{display:block}
+
+  /* Summary */
+  .po-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.5rem}
+  .ps-stat{background:var(--card);padding:1.2rem 1.4rem;transition:background .2s}.ps-stat:hover{background:var(--card2)}
+  .ps-num{font-family:'IBM Plex Mono',monospace;font-size:1.8rem;font-weight:700;color:var(--amber2);line-height:1;margin-bottom:.3rem}
+  .ps-label{font-size:.7rem;color:var(--muted)}
+
+  /* PO cards */
+  .po-list{display:flex;flex-direction:column;gap:1rem}
+  .po-card{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color .3s}
+  .po-card:hover{border-color:var(--border2)}
+  .po-card.approved{border-left:3px solid var(--sage2)}
+  .po-card.rejected{border-left:3px solid var(--red2);opacity:.55}
+  .po-header{display:flex;align-items:center;gap:1rem;padding:1.4rem 1.6rem;border-bottom:1px solid var(--border)}
+  .po-number{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.12em;color:var(--amber);flex-shrink:0}
+  .po-item{flex:1}
+  .po-item-name{font-size:.95rem;font-weight:600;margin-bottom:.15rem}
+  .po-item-id{font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--muted)}
+  .urgency-badge{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2rem .6rem;border-radius:3px;letter-spacing:.06em;flex-shrink:0}
+  .urg-critical{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.3);color:var(--red2)}
+  .urg-high{background:rgba(212,130,26,.1);border:1px solid var(--border2);color:var(--amber2)}
+  .urg-medium{background:rgba(122,168,110,.1);border:1px solid rgba(122,168,110,.25);color:var(--sage2)}
+  .po-status{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2rem .6rem;border-radius:3px;letter-spacing:.08em}
+  .status-pending{background:rgba(212,130,26,.1);border:1px solid var(--border2);color:var(--amber)}
+  .status-approved{background:rgba(122,168,110,.12);border:1px solid rgba(122,168,110,.3);color:var(--sage2)}
+  .status-rejected{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.25);color:var(--red2)}
+
+  .po-body{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;padding:1.4rem 1.6rem}
+  .po-detail-group{display:flex;flex-direction:column;gap:.6rem}
+  .po-detail{display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border)}
+  .po-detail:last-child{border-bottom:none}
+  .pd-label{font-size:.75rem;color:var(--muted)}
+  .pd-value{font-family:'IBM Plex Mono',monospace;font-size:.8rem;color:var(--text);font-weight:500}
+  .pd-value.total{color:var(--amber2);font-size:.95rem}
+  .po-reason{background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:.9rem 1rem}
+  .po-reason-label{font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.4rem}
+  .po-reason-text{font-size:.8rem;color:var(--muted);line-height:1.55}
+  .po-actions{display:flex;gap:.6rem;justify-content:flex-end;margin-top:.8rem}
+
+  .total-bar{background:rgba(212,130,26,.07);border:1px solid var(--border);border-radius:8px;padding:1.2rem 1.6rem;display:flex;justify-content:space-between;align-items:center;margin-top:1.2rem}
+  .total-label{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+  .total-value{font-family:'IBM Plex Mono',monospace;font-size:1.5rem;font-weight:700;color:var(--amber2)}
+
+  .ai-summary{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.4rem 1.6rem;display:flex;gap:1rem;align-items:flex-start;margin-bottom:1.5rem}
+  .ai-icon{width:32px;height:32px;border-radius:6px;background:rgba(212,130,26,.1);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;color:var(--amber);font-size:.8rem;flex-shrink:0}
+  .ai-label{font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem}
+  .ai-text{font-size:.85rem;color:var(--muted);line-height:1.6}
+
+  .sec-hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 1rem}
+  .sec-title{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-left">
+    <a href="index.html" class="nav-back"><i class="fa fa-arrow-left"></i> Home</a>
+    <span style="color:var(--dim)">|</span>
+    <span class="nav-title">Agent 03 — Supplier Agent</span>
+  </div>
+  <div class="nav-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-label" id="statusLabel">CONNECTING...</span>
+    <button class="theme-btn" id="themeBtn"><i class="fa fa-moon" id="themeIcon"></i></button>
+  </div>
+</nav>
+
+<main>
+  <div class="page-tag">Agent 03</div>
+  <h1 class="page-title">Supplier Agent</h1>
+  <p class="page-desc">Upload inventory data to trigger the full pipeline. Gemini scores available suppliers, selects the best match per item, and generates structured Purchase Orders ready for approval.</p>
+
+  <div class="trigger-card">
+    <div class="trigger-desc">This agent runs as part of the full pipeline — upload your inventory CSV below to trigger all three agents. Purchase Orders will be generated automatically for any critical stock items.</div>
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".csv">
+      <div class="upload-icon"><i class="fa fa-file-csv"></i></div>
+      <div class="upload-text"><strong>Drop inventory CSV</strong> or click to browse</div>
+    </div>
+    <div class="upload-actions">
+      <span class="file-name" id="fileName">No file selected</span>
+      <button class="btn btn-outline" id="sampleBtn"><i class="fa fa-download"></i> Load Sample</button>
+      <button class="btn btn-primary" id="runBtn" disabled><i class="fa fa-file-contract"></i> Generate POs</button>
+    </div>
+  </div>
+
+  <div class="error-card" id="errorCard"><i class="fa fa-circle-exclamation"></i><span id="errorMsg"></span></div>
+
+  <div class="loading-card" id="loadingCard">
+    <div class="spinner"></div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em">RUNNING FULL PIPELINE...</div>
+    <div class="loading-steps">
+      <div class="loading-step active" id="ls1"><i class="fa fa-circle-notch fa-spin"></i> Agent 1: Analyzing inventory</div>
+      <div class="loading-step" id="ls2"><i class="fa fa-circle"></i> Agent 2: Generating forecasts</div>
+      <div class="loading-step" id="ls3"><i class="fa fa-circle"></i> Agent 3: Scoring suppliers</div>
+      <div class="loading-step" id="ls4"><i class="fa fa-circle"></i> Generating purchase orders</div>
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="po-summary">
+      <div class="ps-stat"><div class="ps-num" id="poCount">—</div><div class="ps-label">Purchase Orders</div></div>
+      <div class="ps-stat"><div class="ps-num" id="supplierCount">—</div><div class="ps-label">Suppliers Selected</div></div>
+      <div class="ps-stat"><div class="ps-num" id="totalValue">—</div><div class="ps-label">Total Order Value</div></div>
+    </div>
+
+    <div class="ai-summary">
+      <div class="ai-icon"><i class="fa fa-robot"></i></div>
+      <div><div class="ai-label">Gemini Procurement Summary</div><div class="ai-text" id="summaryText"></div></div>
+    </div>
+
+    <div class="sec-hd">
+      <span class="sec-title">Purchase Orders</span>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--dim)" id="poMeta"></span>
+    </div>
+    <div class="po-list" id="poList"></div>
+
+    <div class="total-bar">
+      <span class="total-label">Total Order Value</span>
+      <span class="total-value" id="totalValueLarge">$0.00</span>
+    </div>
+  </div>
+</main>
+
+<script>
+  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://127.0.0.1:8000' : '';
+  let selectedFile = null;
+  const poStatuses = {};
+
+  // Theme
+  const html = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  const themeIcon = document.getElementById('themeIcon');
+  applyTheme(localStorage.getItem('lip-theme') || 'dark');
+  themeBtn.onclick = () => { const n = html.dataset.theme==='light'?'dark':'light'; applyTheme(n); localStorage.setItem('lip-theme',n); };
+  function applyTheme(t) { html.dataset.theme=t; themeIcon.className=t==='light'?'fa fa-sun':'fa fa-moon'; }
+
+  // Health
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      document.getElementById('statusDot').style.background = d.gemini_configured ? 'var(--sage2)' : 'var(--amber2)';
+      document.getElementById('statusLabel').textContent = d.gemini_configured ? 'GEMINI READY' : 'KEY MISSING';
+    } catch { document.getElementById('statusDot').style.background='var(--red2)'; document.getElementById('statusLabel').textContent='OFFLINE'; }
+  }
+  checkHealth();
+
+  // File handling
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  fileInput.onchange = e => setFile(e.target.files[0]);
+  dropZone.ondragover = e => { e.preventDefault(); dropZone.classList.add('drag'); };
+  dropZone.ondragleave = () => dropZone.classList.remove('drag');
+  dropZone.ondrop = e => { e.preventDefault(); dropZone.classList.remove('drag'); setFile(e.dataTransfer.files[0]); };
+  function setFile(f) { if(!f)return; selectedFile=f; document.getElementById('fileName').textContent=f.name; document.getElementById('runBtn').disabled=false; }
+
+  document.getElementById('sampleBtn').onclick = async () => {
+    try {
+      const r = await fetch(`${API}/api/sample-inventory`);
+      const d = await r.json();
+      const blob = new Blob([d.csv],{type:'text/csv'});
+      setFile(new File([blob],'sample_inventory.csv',{type:'text/csv'}));
+    } catch(e) { showError('Could not load sample: '+e.message); }
+  };
+
+  document.getElementById('runBtn').onclick = async () => {
+    if (!selectedFile) return;
+    hideError();
+    document.getElementById('results').className = 'results';
+    document.getElementById('loadingCard').className = 'loading-card show';
+    step(1);
+    setTimeout(()=>step(2), 800);
+    setTimeout(()=>step(3), 2200);
+    setTimeout(()=>step(4), 3000);
+
+    const form = new FormData();
+    form.append('file', selectedFile);
+
+    try {
+      const r = await fetch(`${API}/api/agent1/analyze`,{method:'POST',body:form});
+      if (!r.ok) { const e=await r.json(); throw new Error(e.detail||'Server error'); }
+      const data = await r.json();
+      document.getElementById('loadingCard').className = 'loading-card';
+      renderPOs(data);
+    } catch(e) {
+      document.getElementById('loadingCard').className = 'loading-card';
+      showError(e.message);
+    }
+  };
+
+  function step(n) {
+    ['ls1','ls2','ls3','ls4'].forEach((id,i)=>{
+      const el=document.getElementById(id);
+      const ic=el.querySelector('i');
+      if(i+1<n){el.className='loading-step done';ic.className='fa fa-circle-check';}
+      else if(i+1===n){el.className='loading-step active';ic.className='fa fa-circle-notch fa-spin';}
+      else{el.className='loading-step';ic.className='fa fa-circle';}
+    });
+  }
+
+  function showError(msg){const c=document.getElementById('errorCard');c.className='error-card show';document.getElementById('errorMsg').textContent=msg;}
+  function hideError(){document.getElementById('errorCard').className='error-card';}
+
+  function renderPOs(data) {
+    const a3 = data.agent3;
+    if (!a3.triggered) {
+      showError('No critical stock items found — Supplier Agent was not triggered. Try uploading inventory with critical items.');
+      return;
+    }
+    if (a3.error) { showError('Agent 3: ' + a3.error); return; }
+
+    const pos = a3.purchase_orders || [];
+    const totalVal = a3.result?.total_order_value || pos.reduce((s,p)=>s+(p.total_cost||0),0);
+    const suppliers = [...new Set(pos.map(p=>p.selected_supplier_name))];
+
+    document.getElementById('poCount').textContent = pos.length;
+    document.getElementById('supplierCount').textContent = suppliers.length;
+    document.getElementById('totalValue').textContent = '$'+totalVal.toFixed(2);
+    document.getElementById('totalValueLarge').textContent = '$'+totalVal.toFixed(2);
+    document.getElementById('summaryText').textContent = a3.result?.summary || 'Purchase orders generated successfully.';
+    document.getElementById('poMeta').textContent = `${pos.length} orders · ${suppliers.length} suppliers`;
+
+    const list = document.getElementById('poList');
+    list.innerHTML = '';
+    pos.forEach((po, idx) => {
+      poStatuses[idx] = 'pending';
+      const urgClass = 'urg-' + (po.urgency || 'medium');
+      const card = document.createElement('div');
+      card.className = 'po-card';
+      card.id = `pocard_${idx}`;
+      card.innerHTML = `
+        <div class="po-header">
+          <span class="po-number">${po.po_number || 'PO-' + String(idx+1).padStart(3,'0')}</span>
+          <div class="po-item">
+            <div class="po-item-name">${po.item_name}</div>
+            <div class="po-item-id">${po.item_id}</div>
+          </div>
+          <span class="urgency-badge ${urgClass}">${(po.urgency||'MEDIUM').toUpperCase()}</span>
+          <span class="po-status status-pending" id="poStatus_${idx}">PENDING</span>
+        </div>
+        <div class="po-body">
+          <div class="po-detail-group">
+            <div class="po-detail"><span class="pd-label">Supplier</span><span class="pd-value">${po.selected_supplier_name}</span></div>
+            <div class="po-detail"><span class="pd-label">Order Qty</span><span class="pd-value">${po.order_qty} units</span></div>
+            <div class="po-detail"><span class="pd-label">Unit Price</span><span class="pd-value">$${(po.unit_price||0).toFixed(2)}</span></div>
+            <div class="po-detail"><span class="pd-label">Total Cost</span><span class="pd-value total">$${(po.total_cost||0).toFixed(2)}</span></div>
+            <div class="po-detail"><span class="pd-label">Est. Delivery</span><span class="pd-value">${po.estimated_delivery_days} days</span></div>
+          </div>
+          <div>
+            <div class="po-reason">
+              <div class="po-reason-label">Selection Rationale</div>
+              <div class="po-reason-text">${po.selection_reason || '—'}</div>
+            </div>
+            <div class="po-actions">
+              <button class="btn-reject" onclick="setPOStatus(${idx},'rejected')"><i class="fa fa-xmark"></i> Reject</button>
+              <button class="btn-approve" onclick="setPOStatus(${idx},'approved')"><i class="fa fa-check"></i> Approve</button>
+            </div>
+          </div>
+        </div>`;
+      list.appendChild(card);
+    });
+
+    document.getElementById('results').className = 'results show';
+  }
+
+  function setPOStatus(idx, status) {
+    poStatuses[idx] = status;
+    const card = document.getElementById(`pocard_${idx}`);
+    const badge = document.getElementById(`poStatus_${idx}`);
+    card.className = 'po-card ' + status;
+    badge.className = 'po-status status-' + status;
+    badge.textContent = status.toUpperCase();
+  }
+</script>
+</body>
+</html>

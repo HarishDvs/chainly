@@ -1,0 +1,22 @@
+# Never deploy secrets
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Dev tools
+.git/
+.gitignore
+*.pptx
+Ui_context.md
+
+# Node (if any)
+node_modules/
