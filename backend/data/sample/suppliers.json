@@ -1,0 +1,44 @@
+[
+  {
+    "supplier_id": "SUP001",
+    "name": "PackMaster Supplies",
+    "contact_email": "orders@packmaster.com",
+    "lead_time_days": 3,
+    "reliability_score": 92,
+    "catalog": {
+      "ITM001": {"unit_price": 0.85, "min_order": 100},
+      "ITM002": {"unit_price": 12.50, "min_order": 10},
+      "ITM003": {"unit_price": 3.20, "min_order": 20},
+      "ITM005": {"unit_price": 18.00, "min_order": 10},
+      "ITM009": {"unit_price": 14.50, "min_order": 10}
+    }
+  },
+  {
+    "supplier_id": "SUP002",
+    "name": "GlobalWrap Co.",
+    "contact_email": "sales@globalwrap.com",
+    "lead_time_days": 5,
+    "reliability_score": 88,
+    "catalog": {
+      "ITM001": {"unit_price": 0.78, "min_order": 200},
+      "ITM002": {"unit_price": 11.80, "min_order": 20},
+      "ITM004": {"unit_price": 8.40, "min_order": 50},
+      "ITM005": {"unit_price": 16.50, "min_order": 20},
+      "ITM009": {"unit_price": 13.90, "min_order": 20}
+    }
+  },
+  {
+    "supplier_id": "SUP003",
+    "name": "SwiftBox Direct",
+    "contact_email": "procurement@swiftbox.com",
+    "lead_time_days": 2,
+    "reliability_score": 79,
+    "catalog": {
+      "ITM001": {"unit_price": 0.92, "min_order": 50},
+      "ITM003": {"unit_price": 2.95, "min_order": 30},
+      "ITM006": {"unit_price": 0.02, "min_order": 1000},
+      "ITM007": {"unit_price": 4.50, "min_order": 20},
+      "ITM011": {"unit_price": 12.00, "min_order": 10}
+    }
+  }
+]

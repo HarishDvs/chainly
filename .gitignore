@@ -4,8 +4,6 @@ __pycache__/
 *.pyo
 .venv/
 venv/
-backend/data/*.json
-backend/data/sample/
 *.db
 
 # Elastic Beanstalk Files
@@ -13,8 +11,10 @@ backend/data/sample/
 !.elasticbeanstalk/*.cfg.yml
 !.elasticbeanstalk/*.global.yml
 *.pem
-*.csv
 *.msi
 *.zip
 *.pptx
 .claude/
+
+# Keep access keys out
+lip-deploy_accessKeys.csv

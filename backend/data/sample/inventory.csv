@@ -1,0 +1,13 @@
+item_id,item_name,category,current_stock,reorder_point,max_stock,unit
+ITM001,Cardboard Boxes (Large),Packaging,450,500,2000,units
+ITM002,Bubble Wrap Roll 50m,Packaging,18,100,500,rolls
+ITM003,Packing Tape 48mm,Packaging,12,50,300,rolls
+ITM004,Foam Peanuts 15cf,Packaging,320,200,1000,bags
+ITM005,Pallet Wrap 500m,Shipping,8,40,200,rolls
+ITM006,Shipping Labels A4,Shipping,2200,500,5000,sheets
+ITM007,Zip Ties 200mm,Hardware,95,150,1000,packs
+ITM008,Hand Truck Dolly,Equipment,3,5,20,units
+ITM009,Stretch Film 20mic,Packaging,55,80,400,rolls
+ITM010,Corrugated Dividers,Packaging,140,100,600,units
+ITM011,Wooden Pallets,Shipping,11,20,100,units
+ITM012,Barcode Scanner,Equipment,2,3,10,units
