@@ -164,7 +164,7 @@
   <div class="page-header">
     <div class="page-tag">Agent 01</div>
     <h1 class="page-title">Inventory + Alert Agent</h1>
-    <p class="page-desc">Upload your inventory CSV. Gemini AI analyzes stock levels, identifies at-risk items, and generates reorder recommendations. Critical items automatically trigger the Supplier Agent.</p>
+    <p class="page-desc">Upload your inventory CSV. Groq AI analyzes stock levels, identifies at-risk items, and generates reorder recommendations. Critical items automatically trigger the Supplier Agent.</p>
   </div>
 
   <!-- Upload -->
@@ -201,7 +201,7 @@
     <div style="font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em">ANALYZING INVENTORY...</div>
     <div class="loading-steps">
       <div class="loading-step active" id="step1"><i class="fa fa-circle-notch fa-spin"></i> Parsing CSV data</div>
-      <div class="loading-step" id="step2"><i class="fa fa-circle"></i> Sending to Gemini AI</div>
+      <div class="loading-step" id="step2"><i class="fa fa-circle"></i> Sending to Groq AI</div>
       <div class="loading-step" id="step3"><i class="fa fa-circle"></i> Processing risk assessment</div>
       <div class="loading-step" id="step4"><i class="fa fa-circle"></i> Triggering downstream agents</div>
     </div>
@@ -218,7 +218,7 @@
 
     <div class="ai-summary" id="aiSummary">
       <div class="ai-icon"><i class="fa fa-robot"></i></div>
-      <div><div class="ai-label">Gemini Assessment</div><div class="ai-text" id="summaryText"></div></div>
+      <div><div class="ai-label">Groq Assessment</div><div class="ai-text" id="summaryText"></div></div>
     </div>
 
     <div class="sec-hd">
@@ -255,8 +255,8 @@
     try {
       const r = await fetch(`${API}/health`);
       const d = await r.json();
-      document.getElementById('statusDot').style.background = d.gemini_configured ? 'var(--sage2)' : 'var(--amber2)';
-      document.getElementById('statusLabel').textContent = d.gemini_configured ? 'GEMINI READY' : 'KEY MISSING';
+      document.getElementById('statusDot').style.background = d.groq_configured ? 'var(--sage2)' : 'var(--amber2)';
+      document.getElementById('statusLabel').textContent = d.groq_configured ? 'GROQ READY' : 'KEY MISSING';
     } catch {
       document.getElementById('statusDot').style.background = 'var(--red2)';
       document.getElementById('statusLabel').textContent = 'OFFLINE';

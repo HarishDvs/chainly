@@ -107,7 +107,7 @@
 <main>
   <div class="page-tag">Agent 02</div>
   <h1 class="page-title">Forecast Agent</h1>
-  <p class="page-desc">Gemini AI analyzes the last 90 days of sales history and generates a 30-day demand forecast per item — including trend direction, confidence level, and key driving factors.</p>
+  <p class="page-desc">Groq AI analyzes the last 90 days of sales history and generates a 30-day demand forecast per item — including trend direction, confidence level, and key driving factors.</p>
 
   <div class="control-card">
     <div style="font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.8rem">Select Items to Forecast</div>
@@ -126,7 +126,7 @@
   <div class="loading-card" id="loadingCard">
     <div class="spinner"></div>
     <div style="font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em">GENERATING 30-DAY FORECASTS...</div>
-    <div style="font-size:.78rem;color:var(--dim);margin-top:.5rem">Gemini is analyzing sales patterns</div>
+    <div style="font-size:.78rem;color:var(--dim);margin-top:.5rem">Groq is analyzing sales patterns</div>
   </div>
 
   <div class="results" id="results">
@@ -178,8 +178,8 @@
     try {
       const r = await fetch(`${API}/health`);
       const d = await r.json();
-      document.getElementById('statusDot').style.background = d.gemini_configured ? 'var(--sage2)' : 'var(--amber2)';
-      document.getElementById('statusLabel').textContent = d.gemini_configured ? 'GEMINI READY' : 'KEY MISSING';
+      document.getElementById('statusDot').style.background = d.groq_configured ? 'var(--sage2)' : 'var(--amber2)';
+      document.getElementById('statusLabel').textContent = d.groq_configured ? 'GROQ READY' : 'KEY MISSING';
     } catch { document.getElementById('statusDot').style.background='var(--red2)'; document.getElementById('statusLabel').textContent='OFFLINE'; }
   }
   checkHealth();
