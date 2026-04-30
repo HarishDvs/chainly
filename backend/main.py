@@ -173,11 +173,10 @@ def get_sample_inventory():
 
 @app.get("/download/sample-inventory.csv")
 def download_sample_csv():
-    from fastapi.responses import FileResponse as FR
     path = DATA_DIR / "inventory.csv"
     if not path.exists():
         raise HTTPException(status_code=404, detail="Sample file not found")
-    return FR(str(path), media_type="text/csv", filename="sample_inventory.csv")
+    return FileResponse(str(path), media_type="text/csv", filename="sample_inventory.csv")
 
 
 # ── Run directly ────────────────────────────────────────────────────────────
