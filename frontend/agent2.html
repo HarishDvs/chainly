@@ -151,17 +151,17 @@
   themeBtn.onclick = () => { const n = html.dataset.theme==='light'?'dark':'light'; applyTheme(n); localStorage.setItem('lip-theme',n); };
   function applyTheme(t) { html.dataset.theme=t; themeIcon.className=t==='light'?'fa fa-sun':'fa fa-moon'; }
 
-  // Items
-  const ITEMS = [
-    {id:'ITM001',name:'Cardboard Boxes'},{id:'ITM002',name:'Bubble Wrap'},
-    {id:'ITM003',name:'Packing Tape'},{id:'ITM004',name:'Foam Peanuts'},
-    {id:'ITM005',name:'Pallet Wrap'}
-  ];
+  // Items — loaded from backend so chips always reflect available sales data
+  let ITEMS = [];
   const selected = new Set();
 
   function buildChips() {
     const wrap = document.getElementById('itemChips');
     wrap.innerHTML = '';
+    if (!ITEMS.length) {
+      wrap.innerHTML = '<div style="font-size:.8rem;color:var(--dim)">No items available.</div>';
+      return;
+    }
     ITEMS.forEach(item => {
       const c = document.createElement('div');
       c.className = 'item-chip' + (selected.has(item.id) ? ' selected' : '');
@@ -170,7 +170,18 @@
       wrap.appendChild(c);
     });
   }
-  buildChips();
+
+  async function loadItems() {
+    try {
+      const r = await fetch(`${API}/api/agent2/items`);
+      const d = await r.json();
+      ITEMS = d.items || [];
+      buildChips();
+    } catch {
+      document.getElementById('itemChips').innerHTML = '<div style="font-size:.8rem;color:var(--dim)">Could not load items.</div>';
+    }
+  }
+  loadItems();
 
   document.getElementById('clearBtn').onclick = () => { selected.clear(); buildChips(); };
 

@@ -2,6 +2,7 @@
 FastAPI server — exposes REST endpoints that the frontend HTML pages call.
 Serves static HTML files so everything runs from a single EB deployment.
 """
+import csv as csv_module
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,14 @@ def _load_sales_history() -> dict:
 # ── Models ─────────────────────────────────────────────────────────────────
 class ForecastRequest(BaseModel):
     item_ids: list[str] = []   # empty = all items
+
+
+class PODecision(BaseModel):
+    po_number: str
+    status: str   # "approved" or "rejected"
+
+
+_po_decisions: dict[str, str] = {}  # po_number → status, session-scoped
 
 
 # ── Health ─────────────────────────────────────────────────────────────────
@@ -155,6 +164,24 @@ async def agent2_forecast(body: ForecastRequest):
     })
 
 
+# ── Agent 2: Available items ────────────────────────────────────────────────
+@app.get("/api/agent2/items")
+def get_forecast_items():
+    """Items that have sales history, enriched with names from inventory CSV."""
+    history = _load_sales_history()
+    name_lookup: dict[str, str] = {}
+    inv_path = DATA_DIR / "inventory.csv"
+    if inv_path.exists():
+        reader = csv_module.DictReader(inv_path.read_text().splitlines())
+        for row in reader:
+            name_lookup[row["item_id"]] = row["item_name"]
+    items = [
+        {"id": item_id, "name": name_lookup.get(item_id, item_id)}
+        for item_id in sorted(history.keys())
+    ]
+    return JSONResponse({"items": items})
+
+
 # ── Agent 3: Supplier / PO only ─────────────────────────────────────────────
 @app.post("/api/agent3/purchase-orders")
 async def agent3_po(file: UploadFile = File(...)):
@@ -162,6 +189,20 @@ async def agent3_po(file: UploadFile = File(...)):
     Upload inventory CSV — runs full pipeline and returns purchase orders.
     """
     return await agent1_analyze(file)   # full pipeline always generates POs if critical
+
+
+# ── Agent 3: PO approval decisions ─────────────────────────────────────────
+@app.post("/api/agent3/decisions")
+def record_po_decision(body: PODecision):
+    if body.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
+    _po_decisions[body.po_number] = body.status
+    return {"ok": True, "po_number": body.po_number, "status": body.status}
+
+
+@app.get("/api/agent3/decisions")
+def get_po_decisions():
+    return JSONResponse({"decisions": _po_decisions})
 
 
 # ── Data: sample inventory CSV download ─────────────────────────────────────
