@@ -3,6 +3,7 @@ Generate the LIP (Logistics Intelligence Platform) project report as a .docx fil
 Run: python generate_report.py
 Output: LIP_Project_Report.docx
 """
+from pathlib import Path
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -842,6 +843,6 @@ body('Required CSV columns: item_id, item_name, current_stock, reorder_point, ma
 # ═════════════════════════════════════════════════════════════════════════════
 # SAVE
 # ═════════════════════════════════════════════════════════════════════════════
-output_path = r'C:\Users\Haris\Coding\CPPE Project\LIP_Project_Report.docx'
+output_path = str(Path(__file__).parent.parent / "docs" / "LIP_Project_Report.docx")
 doc.save(output_path)
 print(f'Report saved to: {output_path}')

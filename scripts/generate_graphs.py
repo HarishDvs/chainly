@@ -2,8 +2,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import os
+from pathlib import Path
 
-OUTPUT_DIR = os.path.dirname(__file__)
+ROOT       = Path(__file__).parent.parent
+OUTPUT_DIR = str(ROOT / "assets")
+DATA_DIR   = str(ROOT / "data")
 
 def plot_inventory(df, title_prefix, filename_prefix):
     items = df["item_name"].str.slice(0, 20)  # truncate long names
@@ -60,8 +63,8 @@ def plot_inventory(df, title_prefix, filename_prefix):
     print(f"Saved: {out}")
 
 
-walmart = pd.read_csv(os.path.join(OUTPUT_DIR, "walmart_data.csv"))
-inventory = pd.read_csv(os.path.join(OUTPUT_DIR, "test_inventory_2.csv"))
+walmart = pd.read_csv(os.path.join(DATA_DIR, "walmart_data.csv"))
+inventory = pd.read_csv(os.path.join(DATA_DIR, "test_inventory_2.csv"))
 
 plot_inventory(walmart, "Walmart Data", "walmart")
 plot_inventory(inventory, "Test Inventory", "inventory")

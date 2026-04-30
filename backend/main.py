@@ -23,20 +23,20 @@ app = FastAPI(title="Logistics Intelligence Platform API", version="1.0.0")
 
 # Serve the HTML pages as static files
 ROOT = Path(__file__).parent.parent
-app.mount("/static", StaticFiles(directory=str(ROOT)), name="static")
+app.mount("/static", StaticFiles(directory=str(ROOT / "frontend")), name="static")
 
 # Page routes — so / loads index.html, /agent1 loads agent1.html etc.
 @app.get("/")
-def serve_index(): return FileResponse(str(ROOT / "index.html"))
+def serve_index(): return FileResponse(str(ROOT / "frontend" / "index.html"))
 
 @app.get("/agent1")
-def serve_agent1(): return FileResponse(str(ROOT / "agent1.html"))
+def serve_agent1(): return FileResponse(str(ROOT / "frontend" / "agent1.html"))
 
 @app.get("/agent2")
-def serve_agent2(): return FileResponse(str(ROOT / "agent2.html"))
+def serve_agent2(): return FileResponse(str(ROOT / "frontend" / "agent2.html"))
 
 @app.get("/agent3")
-def serve_agent3(): return FileResponse(str(ROOT / "agent3.html"))
+def serve_agent3(): return FileResponse(str(ROOT / "frontend" / "agent3.html"))
 
 app.add_middleware(
     CORSMiddleware,

@@ -10,12 +10,13 @@ Rules:
 """
 
 import os, shutil
+from pathlib import Path
 from PIL import Image
 
-BASE       = r"C:\Users\Haris\Coding\CPPE Project"
-TMPL_DIR   = os.path.join(BASE, "pptx_unpacked", "cppe_template", "word")
-REPORT_DIR = os.path.join(BASE, "pptx_unpacked", "cppe_report",   "word")
-CT_FILE    = os.path.join(BASE, "pptx_unpacked", "cppe_template", "[Content_Types].xml")
+BASE       = Path(__file__).parent.parent
+TMPL_DIR   = str(BASE / "docs" / "pptx_unpacked" / "cppe_template" / "word")
+REPORT_DIR = str(BASE / "docs" / "pptx_unpacked" / "cppe_report"   / "word")
+CT_FILE    = str(BASE / "docs" / "pptx_unpacked" / "cppe_template" / "[Content_Types].xml")
 
 TMPL_XML   = os.path.join(TMPL_DIR, "document.xml")
 RELS_XML   = os.path.join(TMPL_DIR, "_rels", "document.xml.rels")

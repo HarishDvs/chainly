@@ -10,6 +10,7 @@ import pandas as pd
 import json
 import os
 import random
+from pathlib import Path
 
 random.seed(42)
 
@@ -89,14 +90,14 @@ for i, row in selected.iterrows():
     sales_history[item_id] = daily
 
 # Save inventory CSV
-out_dir = r"C:\Users\Haris\Coding\CPPE Project"
-inv_path = os.path.join(out_dir, "walmart_data.csv")
+out_dir  = Path(__file__).parent.parent / "data"
+inv_path = str(out_dir / "walmart_data.csv")
 pd.DataFrame(inventory_rows).to_csv(inv_path, index=False)
 print(f"\nSaved inventory CSV: {inv_path}")
 print(pd.DataFrame(inventory_rows)[["item_id","item_name","current_stock","reorder_point","max_stock"]])
 
 # Save sales history JSON (for Agent 2)
-hist_path = os.path.join(out_dir, "walmart_sales_history.json")
+hist_path = str(out_dir / "walmart_sales_history.json")
 with open(hist_path, "w") as f:
     json.dump(sales_history, f, indent=2)
 print(f"\nSaved sales history JSON: {hist_path}")

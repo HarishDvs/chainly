@@ -17,14 +17,17 @@ venv/
 .claude/
 
 # Keep access keys out
-lip-deploy_accessKeys.csv
+deploy/lip-deploy_accessKeys.csv
+deploy/logistics-key.pem
 
 # Generated output artifacts
 *.png
-pptx_unpacked/
+assets/
+docs/pptx_unpacked/
 
 # Report/presentation documents
-*.docx
+docs/*.docx
+docs/*.pptx
 
 # Large external datasets
-walmart_data.csv
+data/walmart_data.csv
