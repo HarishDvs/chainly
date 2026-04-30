@@ -329,6 +329,9 @@
     overflow: hidden;
   }
 
+  /* last card spans 2 cols when it lands in the 2nd-of-3 position (5th of 5) */
+  .prob-card:last-child:nth-child(3n-1) { grid-column: span 2; }
+
   .prob-card {
     background: var(--card);
     padding: 2rem;
