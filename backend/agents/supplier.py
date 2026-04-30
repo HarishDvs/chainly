@@ -7,6 +7,8 @@ from datetime import datetime
 from groq import Groq
 from ..state import AgentState
 
+PO_TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
+
 
 def _call_groq(api_key: str, prompt: str) -> str:
     client = Groq(api_key=api_key)
@@ -88,7 +90,7 @@ Return ONLY valid JSON, no markdown, no explanation:
         return {**state, "agent3_error": f"LLM call failed: {e}"}
 
     # Stamp with timestamp
-    ts = datetime.now().strftime("%Y%m%d%H%M%S")
+    ts = datetime.now().strftime(PO_TIMESTAMP_FORMAT)
     for i, po in enumerate(result.get("purchase_orders", []), 1):
         po["po_number"] = f"PO-{ts}-{i:03d}"
         po["created_at"] = datetime.now().isoformat()
