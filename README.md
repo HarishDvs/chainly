@@ -74,13 +74,19 @@ Each agent receives and updates a shared `AgentState` TypedDict — no agent re-
 │       ├── inventory.py  # Agent 1 — stock analysis & alert detection
 │       ├── forecast.py   # Agent 2 — 30-day demand forecasting
 │       └── supplier.py   # Agent 3 — supplier scoring & PO generation
-├── index.html            # Landing page
-├── agent1.html           # Inventory agent UI
-├── agent2.html           # Forecast agent UI
-├── agent3.html           # Purchase orders UI
+├── frontend/
+│   ├── index.html        # Landing page
+│   ├── agent1.html       # Inventory agent UI
+│   ├── agent2.html       # Forecast agent UI
+│   └── agent3.html       # Purchase orders UI
+├── scripts/
+│   ├── generate_graphs.py        # Chart generation utilities
+│   ├── prepare_walmart_data.py   # Kaggle M5 dataset → sample inventory CSV
+│   └── generate_report.py        # Report generation
+├── data/sample/          # Sample inventory CSV and sales history JSON
+├── deploy/               # Elastic Beanstalk config and Procfile
 ├── CPPE_ML_Model.ipynb   # ML model notebook (exploratory analysis)
-├── generate_graphs.py    # Chart generation utilities
-├── prepare_walmart_data.py  # Kaggle M5 dataset → sample inventory CSV
+├── .env.example          # Environment variable template
 └── requirements.txt
 ```
 
@@ -90,8 +96,8 @@ Each agent receives and updates a shared `AgentState` TypedDict — no agent re-
 
 **1. Clone and install dependencies**
 ```bash
-git clone https://github.com/HarishDvs/cppe-project.git
-cd cppe-project
+git clone https://github.com/HarishDvs/logistics-agentic-project.git
+cd logistics-agentic-project
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
