@@ -134,16 +134,17 @@
     position: relative;
   }
 
-  /* Diagonal grid */
+  /* Diagonal grid — drifts diagonally on loop */
   .hero-bg {
     position: absolute; inset: 0;
     background-image:
       linear-gradient(rgba(212,130,26,0.035) 1px, transparent 1px),
       linear-gradient(90deg, rgba(212,130,26,0.035) 1px, transparent 1px);
     background-size: 52px 52px;
+    animation: gridDrift 25s linear infinite;
   }
 
-  /* Warm glow bottom-left */
+  /* Warm glow bottom-left — breathes */
   .hero-glow {
     position: absolute;
     width: 600px; height: 600px;
@@ -151,6 +152,7 @@
     background: radial-gradient(circle, rgba(212,130,26,0.07) 0%, transparent 65%);
     bottom: -100px; left: -100px;
     pointer-events: none;
+    animation: glowPulse 6s ease-in-out infinite;
   }
 
   .hero-content {
@@ -637,6 +639,28 @@
   .fc-line {
     height: 1px; width: 48px;
     background: linear-gradient(90deg, var(--amber), rgba(212,130,26,0.2));
+    position: relative;
+    overflow: visible;
+  }
+
+  /* NEW: traveling pulse dot on agent connectors */
+  .fc-line::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0;
+    transform: translate(-50%, -50%);
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--amber2);
+    box-shadow: 0 0 8px var(--amber2), 0 0 16px rgba(212,130,26,0.4);
+    animation: travelLine 2.5s linear infinite;
+    opacity: 0;
+  }
+
+  .fc-sage .fc-line::after {
+    background: var(--sage2);
+    box-shadow: 0 0 8px var(--sage2), 0 0 16px rgba(90,122,82,0.4);
+    animation: travelLine 2.5s linear infinite 1.25s;
   }
 
   .fc-label {
@@ -748,7 +772,13 @@
     background: var(--amber);
     box-shadow: 0 0 10px rgba(212,130,26,0.4);
     border: 2px solid var(--bg);
+    animation: dotPulse 2.5s ease-in-out infinite;
   }
+  /* NEW: stagger each dot's pulse phase */
+  .tl-item:nth-child(1)::before { animation-delay: 0s; }
+  .tl-item:nth-child(2)::before { animation-delay: 0.6s; }
+  .tl-item:nth-child(3)::before { animation-delay: 1.2s; }
+  .tl-item:nth-child(4)::before { animation-delay: 1.8s; }
 
   .tl-week {
     font-family: 'IBM Plex Mono', monospace;
@@ -886,13 +916,14 @@
 
   .footer-sub { font-size: 0.78rem; color: var(--dim); }
 
-  /* ── REVEAL ── */
+  /* ── REVEAL — alternates slide-from-left / slide-from-right ── */
   .rv {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateX(-16px);
     transition: opacity 0.55s ease, transform 0.55s ease;
   }
-  .rv.on { opacity: 1; transform: translateY(0); }
+  .rv[data-rv-dir="right"] { transform: translateX(16px); }
+  .rv.on { opacity: 1; transform: translate(0, 0); }
 
   /* ── KEYFRAMES ── */
   @keyframes fadeUp {
@@ -903,6 +934,40 @@
   @keyframes pulse {
     0%, 100% { opacity: 0.3; }
     50%       { opacity: 1; }
+  }
+
+  /* NEW: diagonal grid drift */
+  @keyframes gridDrift {
+    0%   { background-position: 0 0; }
+    100% { background-position: 52px 52px; }
+  }
+
+  /* NEW: hero glow breathe */
+  @keyframes glowPulse {
+    0%, 100% { transform: scale(0.85); opacity: 0.5; }
+    50%       { transform: scale(1.15); opacity: 1.0; }
+  }
+
+  /* NEW: traveling dot along flow connectors */
+  @keyframes travelLine {
+    0%   { left: 0;    opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+  }
+
+  /* NEW: timeline dot ring pulse */
+  @keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 4px rgba(212,130,26,0.5), 0 0 0 0 rgba(212,130,26,0.25); }
+    50%       { box-shadow: 0 0 10px rgba(212,130,26,0.7), 0 0 18px rgba(212,130,26,0.06); }
+  }
+
+  /* NEW: respect user's motion preference */
+  @media (prefers-reduced-motion: reduce) {
+    .hero-bg { animation: none; }
+    .hero-glow { animation: none; }
+    .fc-line::after, .fc-sage .fc-line::after { animation: none; display: none; }
+    .tl-item::before { animation: none; }
   }
 
   /* ── THEME TOGGLE ── */
@@ -960,7 +1025,9 @@
 <body>
 
 <!-- NAV -->
-<nav>
+<nav style="position:fixed;">
+  <!-- NEW: scroll progress bar -->
+  <div id="navProgress" style="position:absolute;bottom:0;left:0;height:2px;width:0%;background:linear-gradient(90deg,var(--amber),var(--amber2));z-index:1001;pointer-events:none;transition:width 0.1s linear;"></div>
   <div class="nav-logo">LIP</div>
   <ul class="nav-links">
     <li><a href="#problem">Problem</a></li>
@@ -984,7 +1051,9 @@
 <section id="hero">
   <div class="hero-bg"></div>
   <div class="hero-glow"></div>
-  <div class="hero-content">
+  <!-- NEW: particle network canvas -->
+  <canvas id="heroCanvas" style="position:absolute;inset:0;z-index:1;pointer-events:none;will-change:transform;"></canvas>
+  <div class="hero-content" style="z-index:2;">
     <p class="hero-eyebrow">Cloud Computing &amp; AI Integration &mdash; 2025</p>
     <h1 class="hero-title">
       <span class="hi">Logistics</span><br>
@@ -993,7 +1062,7 @@
     </h1>
     <div class="hero-stats">
       <div class="stat-item">
-        <div class="stat-num">3</div>
+        <div class="stat-num" id="statAgents">3</div>
         <div class="stat-label">AI Agents</div>
       </div>
       <div class="stat-item">
@@ -1001,7 +1070,7 @@
         <div class="stat-label">/ Month</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num">4</div>
+        <div class="stat-num" id="statWeeks">4</div>
         <div class="stat-label">Weeks</div>
       </div>
     </div>
@@ -1256,7 +1325,7 @@
           <div class="fn-name">Supplier Agent</div>
           <div class="fn-sub">Auto-generates POs</div>
         </div>
-        <div class="fc">
+        <div class="fc fc-sage">
           <div class="fc-label">fed by</div>
           <div class="fc-line" style="background:linear-gradient(90deg,rgba(90,122,82,0.3),var(--sage2))"></div>
           <div class="fc-arrow" style="color:var(--sage2)"><i class="fa fa-arrow-up"></i></div>
@@ -1464,13 +1533,14 @@
 </footer>
 
 <script>
-  // Scroll reveal
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── SCROLL REVEAL — alternating left / right ──
   const rvEls = document.querySelectorAll('.rv');
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => {
       if (e.isIntersecting) {
         e.target.classList.add('on');
-        // animate usage bars
         e.target.querySelectorAll('.ubar-f').forEach(b => b.classList.add('on'));
         io.unobserve(e.target);
       }
@@ -1478,14 +1548,14 @@
   }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
 
   rvEls.forEach((el, i) => {
-    // stagger siblings in same parent
     const siblings = el.parentElement.querySelectorAll('.rv');
     const idx = Array.from(siblings).indexOf(el);
     el.style.transitionDelay = `${idx * 70}ms`;
+    el.dataset.rvDir = i % 2 === 0 ? 'left' : 'right';
     io.observe(el);
   });
 
-  // Accordion
+  // ── ACCORDION ──
   function toggleAC(header) {
     const body = header.nextElementSibling;
     const icon = header.querySelector('.ac-toggle');
@@ -1498,7 +1568,6 @@
   const html = document.documentElement;
   const toggleBtn = document.getElementById('themeToggle');
   const toggleIcon = document.getElementById('themeIcon');
-
   const savedTheme = localStorage.getItem('lip-theme') || 'dark';
   applyTheme(savedTheme);
 
@@ -1510,27 +1579,14 @@
 
   function applyTheme(theme) {
     html.dataset.theme = theme;
-    if (theme === 'light') {
-      toggleIcon.className = 'fa fa-sun';
-      toggleBtn.title = 'Switch to dark mode';
-    } else {
-      toggleIcon.className = 'fa fa-moon';
-      toggleBtn.title = 'Switch to light mode';
-    }
+    toggleIcon.className = theme === 'light' ? 'fa fa-sun' : 'fa fa-moon';
+    toggleBtn.title = theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
   }
 
-  // Active nav
+  // ── ACTIVE NAV ──
   const sections = document.querySelectorAll('section[id]');
   const links = document.querySelectorAll('.nav-links a');
-  new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (e.isIntersecting) {
-        links.forEach(a => a.classList.remove('active'));
-        const a = document.querySelector(`.nav-links a[href="#${e.target.id}"]`);
-        if (a) a.classList.add('active');
-      }
-    });
-  }, { threshold: 0.45 }).observe && sections.forEach(s =>
+  sections.forEach(s =>
     new IntersectionObserver(entries => {
       entries.forEach(e => {
         if (e.isIntersecting) {
@@ -1541,6 +1597,121 @@
       });
     }, { threshold: 0.4 }).observe(s)
   );
+
+  // ── NAV SCROLL PROGRESS ──
+  const navProgress = document.getElementById('navProgress');
+  window.addEventListener('scroll', () => {
+    const pct = window.scrollY / (document.body.scrollHeight - window.innerHeight);
+    navProgress.style.width = Math.min(pct * 100, 100) + '%';
+  }, { passive: true });
+
+  // ── STAT COUNTERS (count up on load) ──
+  if (!reducedMotion) {
+    function countUp(el, target, duration) {
+      const start = performance.now();
+      const original = el.textContent;
+      function step(now) {
+        const t = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(eased * target);
+        if (t < 1) requestAnimationFrame(step);
+        else el.textContent = original; // snap to exact final value
+      }
+      el.textContent = '0';
+      requestAnimationFrame(step);
+    }
+    const agentsStat = document.getElementById('statAgents');
+    const weeksStat  = document.getElementById('statWeeks');
+    if (agentsStat) countUp(agentsStat, 3, 900);
+    if (weeksStat)  countUp(weeksStat,  4, 1100);
+  }
+
+  // ── PARTICLE NETWORK CANVAS ──
+  if (!reducedMotion && window.innerWidth > 768) {
+    const canvas = document.getElementById('heroCanvas');
+    const ctx    = canvas.getContext('2d');
+    const COUNT  = 45;
+    const MAXD   = 130;
+    let W, H;
+
+    function resizeCanvas() {
+      const hero = document.getElementById('hero');
+      W = canvas.width  = hero.offsetWidth;
+      H = canvas.height = hero.offsetHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+
+    const pts = Array.from({ length: COUNT }, () => ({
+      x:  Math.random() * W,
+      y:  Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      r:  Math.random() * 1.4 + 0.8,
+      op: Math.random() * 0.15 + 0.08,
+    }));
+
+    function drawCanvas() {
+      ctx.clearRect(0, 0, W, H);
+      const light = html.dataset.theme === 'light';
+      const rgb   = light ? '160, 90, 10' : '212, 130, 26';
+
+      pts.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+      });
+
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dx = pts[i].x - pts[j].x;
+          const dy = pts[i].y - pts[j].y;
+          const d  = Math.sqrt(dx * dx + dy * dy);
+          if (d < MAXD) {
+            ctx.strokeStyle = `rgba(${rgb}, ${(1 - d / MAXD) * (light ? 0.08 : 0.13)})`;
+            ctx.lineWidth   = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(pts[i].x, pts[i].y);
+            ctx.lineTo(pts[j].x, pts[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      pts.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${light ? p.op * 0.55 : p.op})`;
+        ctx.fill();
+      });
+
+      requestAnimationFrame(drawCanvas);
+    }
+    drawCanvas();
+  }
+
+  // ── CURSOR GLOW (desktop only) ──
+  if (!reducedMotion && !window.matchMedia('(pointer: coarse)').matches && window.innerWidth > 768) {
+    const glow = document.createElement('div');
+    glow.style.cssText = [
+      'position:fixed', 'top:0', 'left:0',
+      'width:280px', 'height:280px',
+      'border-radius:50%',
+      'background:radial-gradient(circle, rgba(212,130,26,0.055) 0%, transparent 70%)',
+      'pointer-events:none', 'z-index:0',
+      'will-change:transform', 'transition:none',
+    ].join(';');
+    document.body.appendChild(glow);
+
+    let cx = -300, cy = -300, tx = -300, ty = -300;
+    document.addEventListener('mousemove', e => { tx = e.clientX; ty = e.clientY; }, { passive: true });
+    (function lerpGlow() {
+      cx += (tx - cx) * 0.08;
+      cy += (ty - cy) * 0.08;
+      glow.style.transform = `translate(${cx - 140}px, ${cy - 140}px)`;
+      requestAnimationFrame(lerpGlow);
+    })();
+  }
 </script>
 </body>
 </html>
