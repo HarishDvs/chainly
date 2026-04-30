@@ -38,9 +38,10 @@ def serve_agent2(): return FileResponse(str(ROOT / "frontend" / "agent2.html"))
 @app.get("/agent3")
 def serve_agent3(): return FileResponse(str(ROOT / "frontend" / "agent3.html"))
 
+_origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],   # tighten for production
+    allow_origins=_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
