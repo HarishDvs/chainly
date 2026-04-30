@@ -1,0 +1,16 @@
+item_id,item_name,current_stock,reorder_point,max_stock,unit_cost,supplier_id
+ITM101,Corrugated Box 12x12x12,45,200,1000,1.20,SUP001
+ITM102,Stretch Film 18in,8,50,300,18.50,SUP002
+ITM103,Kraft Paper Roll 36in,320,150,600,32.00,SUP001
+ITM104,Foam Corner Protectors,12,100,500,0.45,SUP003
+ITM105,Shipping Label 4x6in,2200,500,5000,0.03,SUP002
+ITM106,Poly Mailer 10x13in,18,75,400,0.22,SUP001
+ITM107,Wooden Pallet 48x40in,6,25,120,11.00,SUP003
+ITM108,Dunnage Air Bags,140,60,350,3.80,SUP002
+ITM109,Steel Strapping Roll,3,20,80,28.00,SUP001
+ITM110,Edge Board Protectors,55,40,200,0.60,SUP003
+ITM111,Thermal Transfer Ribbon,9,30,150,14.75,SUP002
+ITM112,Carton Sealing Tape 2in,380,100,800,4.10,SUP001
+ITM113,Shrink Wrap Bags 12x18in,22,80,400,0.35,SUP003
+ITM114,Hazmat Labels Class 3,7,40,200,0.18,SUP002
+ITM115,Packing Peanuts 20cuft,1,10,40,24.00,SUP001

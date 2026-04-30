@@ -18,3 +18,13 @@ venv/
 
 # Keep access keys out
 lip-deploy_accessKeys.csv
+
+# Generated output artifacts
+*.png
+pptx_unpacked/
+
+# Report/presentation documents
+*.docx
+
+# Large external datasets
+walmart_data.csv
