@@ -309,8 +309,8 @@
               <div class="po-reason-text">${po.selection_reason || '—'}</div>
             </div>
             <div class="po-actions">
-              <button class="btn-reject" onclick="setPOStatus(${idx},'rejected')"><i class="fa fa-xmark"></i> Reject</button>
-              <button class="btn-approve" onclick="setPOStatus(${idx},'approved')"><i class="fa fa-check"></i> Approve</button>
+              <button class="btn-reject" onclick="setPOStatus(${idx},'rejected','${po.po_number}')"><i class="fa fa-xmark"></i> Reject</button>
+              <button class="btn-approve" onclick="setPOStatus(${idx},'approved','${po.po_number}')"><i class="fa fa-check"></i> Approve</button>
             </div>
           </div>
         </div>`;
@@ -320,13 +320,22 @@
     document.getElementById('results').className = 'results show';
   }
 
-  function setPOStatus(idx, status) {
+  async function setPOStatus(idx, status, poNumber) {
     poStatuses[idx] = status;
     const card = document.getElementById(`pocard_${idx}`);
     const badge = document.getElementById(`poStatus_${idx}`);
     card.className = 'po-card ' + status;
     badge.className = 'po-status status-' + status;
     badge.textContent = status.toUpperCase();
+    try {
+      await fetch(`${API}/api/agent3/decisions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ po_number: poNumber, status })
+      });
+    } catch (e) {
+      console.warn('PO decision not persisted:', e.message);
+    }
   }
 </script>
 </body>
