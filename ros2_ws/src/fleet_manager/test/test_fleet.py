@@ -1,0 +1,269 @@
+"""
+Scenario tests for FleetCore with a fake clock and a fake Nav2.
+
+FakeSim plays the node's role: it executes Navigate commands by "arriving" after a
+travel time (or failing / never answering, per robot), feeds poses and results back,
+and records task events and snapshots.
+"""
+import math
+
+from fleet_manager.core.fleet import FleetConfig, FleetCore
+from fleet_manager.core.model import CancelNav, Navigate, StopRobot, TaskEvent, TaskSpec
+
+ROBOTS = ["robot1", "robot2", "robot3"]
+CFG = FleetConfig(dwell_s=3.0, low_battery_pct=30.0, charge_until_pct=90.0, fault_cooldown_s=60.0,
+                  nav_speed=0.2, nav_slack_s=20.0, drain_per_m=0.0, idle_drain_per_s=0.0, charge_per_s=5.0)
+
+
+class FakeSim:
+    def __init__(self, core, layout, outcome=None, travel_s=2.0):
+        self.core, self.layout, self.t = core, layout, 0.0
+        self.outcome = outcome or (lambda robot, cmd: True)   # True / False / None (never answers)
+        self.travel_s = travel_s
+        self.inflight = {}           # robot -> (Navigate, arrive_at)
+        self.events, self.commands, self.snapshots = [], [], []
+        for i, name in enumerate(ROBOTS, 1):
+            p = layout.locations[f"charger{i}"]
+            core.on_pose(name, p.x, p.y, p.yaw)
+
+    def apply(self, cmds):
+        for c in cmds:
+            self.commands.append((self.t, c))
+            if isinstance(c, Navigate):
+                self.inflight[c.robot] = (c, self.t + self.travel_s)
+            elif isinstance(c, CancelNav):
+                self.inflight.pop(c.robot, None)
+            elif isinstance(c, TaskEvent):
+                self.events.append(c)
+
+    def step(self, dt=0.5):
+        self.t += dt
+        for robot, (cmd, arrive) in list(self.inflight.items()):
+            if self.t < arrive:
+                continue
+            result = self.outcome(robot, cmd)
+            if result is None:
+                continue                                  # Nav2 never answers (stuck)
+            del self.inflight[robot]
+            if result:
+                self.core.on_pose(robot, cmd.pose.x, cmd.pose.y, cmd.pose.yaw)
+            self.core.on_nav_result(robot, cmd.seq, result)
+        self.apply(self.core.tick(self.t))
+        self.snapshots.append((self.t, self.core.snapshot()))
+
+    def run(self, seconds, dt=0.5):
+        for _ in range(int(seconds / dt)):
+            self.step(dt)
+
+    def statuses(self, task_id):
+        return [(e.status, e.robot) for e in self.events if e.task_id == task_id]
+
+
+def _core(layout):
+    return FleetCore(layout, ROBOTS, CFG)
+
+
+def _robot(snapshot, name):
+    return next(r for r in snapshot["robots"] if r["name"] == name)
+
+
+def test_task_completes_with_events_in_order(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    assert core.submit(TaskSpec(1, "putaway", "ITM002", 120, "dock", "slot:ITM002")) == (True, "queued")
+    sim.run(60)
+    statuses = [s for s, _ in sim.statuses(1)]
+    assert statuses == ["assigned", "active", "completed"]
+    assert all(r["state"] == "IDLE" for r in core.snapshot()["robots"])
+    assert core.snapshot()["reservations"] == []
+
+
+def test_nearest_idle_robot_is_assigned(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.on_pose("robot2", 1.6, 1.2, 0.0)              # robot2 parked next to the dock
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(1)
+    assert sim.statuses(1)[0] == ("assigned", "robot2")
+
+
+def test_two_robots_never_inside_the_same_aisle(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM001", 1, "slot:ITM001", "packing"))
+    core.submit(TaskSpec(2, "pick", "ITM003", 1, "slot:ITM003", "packing"))
+    sim.run(120)
+    assert [s for s, _ in sim.statuses(1)][-1] == "completed"
+    assert [s for s, _ in sim.statuses(2)][-1] == "completed"
+    waited = any(r["waiting_for"] == "aisle1" for _, snap in sim.snapshots for r in snap["robots"])
+    assert waited, "the second robot should have waited at the aisle entry"
+    for _, snap in sim.snapshots:
+        assert sum(1 for r in snap["robots"] if r["aisle_held"] == "aisle1") <= 1
+
+
+def test_estop_cancels_motion_and_resume_completes(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=4.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(1)
+    moving = [c for _, c in sim.commands if isinstance(c, Navigate)]
+    assert moving, "a robot should be navigating"
+    stop_cmds = core.set_estop(True)
+    sim.apply(stop_cmds)
+    assert any(isinstance(c, CancelNav) for c in stop_cmds)
+    assert any(isinstance(c, StopRobot) for c in stop_cmds)
+    n_nav = sum(isinstance(c, Navigate) for _, c in sim.commands)
+    sim.run(10)
+    assert sum(isinstance(c, Navigate) for _, c in sim.commands) == n_nav   # nothing moves under e-stop
+    assert _robot(core.snapshot(), moving[0].robot)["state"] == "ESTOP"
+    core.set_estop(False)
+    sim.run(90)
+    assert [s for s, _ in sim.statuses(1)][-1] == "completed"
+
+
+def test_stale_nav_result_after_cancel_is_ignored(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=4.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(1)
+    nav = [c for _, c in sim.commands if isinstance(c, Navigate)][0]
+    sim.apply(core.set_estop(True))
+    core.on_nav_result(nav.robot, nav.seq, True)        # late "succeeded" for the cancelled goal
+    snap = _robot(core.snapshot(), nav.robot)
+    assert snap["step"].startswith("NAV")                 # did not advance
+
+
+def test_failing_robot_requeues_task_to_another(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, outcome=lambda robot, cmd: robot != "robot1")
+    core.on_pose("robot1", 1.6, 1.2, 0.0)               # robot1 is nearest, but its Nav2 always aborts
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(120)
+    st = sim.statuses(1)
+    assert st[0] == ("assigned", "robot1")
+    assert ("requeued", "robot1") in st
+    assert st[-1][0] == "completed" and st[-1][1] != "robot1"
+    assert sum(1 for s, r in st if s == "assigned" and r == "robot1") == 1   # not re-picked
+
+
+def test_failed_robot_goes_fault_then_recovers(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, outcome=lambda robot, cmd: robot != "robot1")
+    core.on_pose("robot1", 1.6, 1.2, 0.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(10)
+    assert _robot(core.snapshot(), "robot1")["state"] == "FAULT"
+    sim.run(70)
+    assert _robot(core.snapshot(), "robot1")["state"] == "IDLE"
+
+
+def test_stuck_navigation_counts_as_failure(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, outcome=lambda robot, cmd: None if robot == "robot1" else True)
+    core.on_pose("robot1", 1.6, 1.2, 0.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(300)
+    st = sim.statuses(1)
+    assert ("requeued", "robot1") in st and st[-1][0] == "completed"
+    assert any(isinstance(c, CancelNav) and c.robot == "robot1" for _, c in sim.commands)
+
+
+def test_cancel_releases_held_aisle(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=3.0)
+    core.submit(TaskSpec(1, "pick", "ITM001", 1, "slot:ITM001", "packing"))
+    for _ in range(200):
+        sim.step()
+        if core.snapshot()["reservations"]:
+            break
+    assert core.snapshot()["reservations"] == [f"aisle1={sim.statuses(1)[0][1]}"]
+    ok, _ = core.cancel(1)
+    sim.apply(core.drain_commands())
+    assert ok
+    assert core.snapshot()["reservations"] == []
+    assert sim.statuses(1)[-1][0] == "cancelled"
+    assert all(r["state"] == "IDLE" for r in core.snapshot()["robots"])
+
+
+def test_cancel_queued_task(layout):
+    core = _core(layout)
+    core.set_estop(True)                                   # nothing gets assigned
+    core.submit(TaskSpec(5, "pick", "ITM001", 1, "slot:ITM001", "packing"))
+    assert core.cancel(5)[0] is True
+    assert [e.status for e in core.drain_commands() if isinstance(e, TaskEvent)] == ["cancelled"]
+    assert core.snapshot()["tasks"] == []
+
+
+def test_low_battery_robots_charge_before_working(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    for r in ROBOTS:
+        core.set_battery(r, 20.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(2)
+    assert sim.statuses(1) == []                           # nobody fit to work yet
+    assert any(r["state"] == "CHARGING" for r in core.snapshot()["robots"]) or \
+        any(r["task_id"] >= 2_000_000_000 for r in core.snapshot()["robots"])
+    sim.run(120)
+    assert [s for s, _ in sim.statuses(1)][-1] == "completed"
+    assert all(r["battery_pct"] >= 30.0 for r in core.snapshot()["robots"])
+
+
+def test_robot_down_requeues_and_stays_down(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=4.0)
+    core.on_pose("robot1", 1.6, 1.2, 0.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(1)
+    sim.apply(core.robot_down("robot1", "heartbeat lost"))
+    sim.run(120)
+    st = sim.statuses(1)
+    assert ("requeued", "robot1") in st and st[-1][0] == "completed"
+    assert _robot(core.snapshot(), "robot1")["state"] == "DOWN"
+    core.robot_up("robot1")
+    assert _robot(core.snapshot(), "robot1")["state"] == "IDLE"
+
+
+def test_pause_one_robot(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=4.0)
+    core.on_pose("robot1", 1.6, 1.2, 0.0)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    sim.run(1)
+    ok, _ = core.pause("robot1", True)
+    sim.apply(core.drain_commands())
+    assert ok and _robot(core.snapshot(), "robot1")["state"] == "PAUSED"
+    core.pause("robot1", False)
+    sim.run(90)
+    assert sim.statuses(1)[-1] == ("completed", "robot1")
+
+
+def test_manual_goal_not_reported_to_chainly(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    ok, _ = core.send_goal("robot2", location="packing")
+    assert ok
+    sim.run(20)
+    navs = [c for _, c in sim.commands if isinstance(c, Navigate) and c.robot == "robot2"]
+    assert math.isclose(navs[0].pose.x, 12.5) and math.isclose(navs[0].pose.y, 1.0)
+    assert sim.events == []
+    assert _robot(core.snapshot(), "robot2")["state"] == "IDLE"
+
+
+def test_manual_goal_rejected_when_busy_or_unknown(layout):
+    core = _core(layout)
+    FakeSim(core, layout)
+    core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))
+    core.tick(0.5)
+    busy = next(r["name"] for r in core.snapshot()["robots"] if r["state"] == "BUSY")
+    assert core.send_goal(busy, location="packing")[0] is False
+    assert core.send_goal("robot9", location="packing")[0] is False
+    assert core.send_goal("robot3", location="nowhere")[0] is False
+
+
+def test_submit_validation(layout):
+    core = _core(layout)
+    assert core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002"))[0] is True
+    assert core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002")) == (True, "already known")
+    assert core.submit(TaskSpec(2, "pick", "ITM999", 1, "slot:ITM999", "packing"))[0] is False
+    assert core.submit(TaskSpec(3, "teleport", "ITM001", 1, "dock", "packing"))[0] is False
