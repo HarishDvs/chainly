@@ -20,9 +20,11 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .graph import logistics_graph
+from .routes.pages import router as pages_router
 from .routes.purchase_orders import router as po_router
 from .routes.warehouse import router as warehouse_router
 from .store.purchase_orders import save_pos
+from .store.stock import stock_as_csv
 from .store.db import get_conn
 from .store.db import connect, init_db
 
@@ -44,26 +46,7 @@ app = FastAPI(title="Logistics Intelligence Platform API", version="1.0.0", life
 ROOT = Path(__file__).parent.parent
 app.mount("/static", StaticFiles(directory=str(ROOT / "frontend")), name="static")
 
-# Page routes — so / loads index.html, /agent1 loads agent1.html etc.
-@app.get("/")
-def serve_index(): return FileResponse(str(ROOT / "frontend" / "index.html"))
-
-@app.get("/agent1")
-def serve_agent1(): return FileResponse(str(ROOT / "frontend" / "agent1.html"))
-
-@app.get("/agent2")
-def serve_agent2(): return FileResponse(str(ROOT / "frontend" / "agent2.html"))
-
-@app.get("/agent3")
-def serve_agent3(): return FileResponse(str(ROOT / "frontend" / "agent3.html"))
-
-@app.get("/fleet")
-def serve_fleet():
-    page = ROOT / "frontend" / "fleet.html"
-    if not page.exists():
-        raise HTTPException(status_code=404, detail="Fleet page not built yet")
-    return FileResponse(str(page))
-
+app.include_router(pages_router)
 app.include_router(warehouse_router)
 app.include_router(po_router)
 
@@ -123,7 +106,18 @@ async def agent1_analyze(file: UploadFile = File(...), conn: sqlite3.Connection 
         csv_text = content.decode("utf-8")
     except Exception:
         raise HTTPException(status_code=400, detail="File must be UTF-8 encoded CSV")
+    return _run_pipeline(csv_text, conn)
 
+
+@app.post("/api/agent1/analyze-stock")
+def agent1_analyze_stock(conn: sqlite3.Connection = Depends(get_conn)):
+    """Run the same pipeline on the live warehouse stock in SQLite (moved by the robots)."""
+    if not GROQ_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not configured in .env")
+    return _run_pipeline(stock_as_csv(conn), conn)
+
+
+def _run_pipeline(csv_text: str, conn: sqlite3.Connection) -> JSONResponse:
     initial_state = {
         "groq_api_key": GROQ_KEY,
         "threshold": THRESHOLD,

@@ -2,6 +2,8 @@
 Stock of record. Pick tasks that are still open reserve stock, so two
 dispatches can't both take the last units.
 """
+import csv
+import io
 import sqlite3
 
 from .db import utcnow
@@ -59,3 +61,16 @@ def apply_completion(conn: sqlite3.Connection, task: dict) -> None:
         "INSERT INTO stock_moves (item_id, delta, reason, task_id, note, at) VALUES (?, ?, ?, ?, ?, ?)",
         (task["item_id"], delta, task["kind"], task["id"], note, utcnow()),
     )
+
+
+CSV_HEADER = ("item_id", "item_name", "category", "current_stock", "reorder_point", "max_stock", "unit")
+
+
+def stock_as_csv(conn: sqlite3.Connection) -> str:
+    """Current stock in the same CSV format the agent 1 upload expects."""
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(CSV_HEADER)
+    for item in list_stock(conn):
+        writer.writerow([item[col] for col in CSV_HEADER])
+    return buf.getvalue()

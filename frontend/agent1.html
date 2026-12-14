@@ -179,6 +179,7 @@
     <div class="upload-actions">
       <span class="file-name" id="fileName">No file selected</span>
       <button class="btn btn-outline" id="sampleBtn"><i class="fa fa-download"></i> Load Sample</button>
+      <button class="btn btn-outline" id="analyzeStockBtn" title="Analyze the live stock in the warehouse database (updated by the robots)"><i class="fa fa-warehouse"></i> Analyze Warehouse Stock</button>
       <button class="btn btn-primary" id="analyzeBtn" disabled><i class="fa fa-robot"></i> Run Analysis</button>
     </div>
     <div class="settings-row">
@@ -294,22 +295,29 @@
     } catch(e) { showError('Could not load sample: ' + e.message); }
   };
 
-  // Analyze
-  analyzeBtn.onclick = async () => {
+  // Analyze: an uploaded CSV, or the live warehouse stock in SQLite
+  analyzeBtn.onclick = () => {
     if (!selectedFile) return;
+    const form = new FormData();
+    form.append('file', selectedFile);
+    runAnalysis(`${API}/api/agent1/analyze`, { method:'POST', body:form });
+  };
+  document.getElementById('analyzeStockBtn').onclick = () => {
+    fileName.textContent = 'Live warehouse stock';
+    runAnalysis(`${API}/api/agent1/analyze-stock`, { method:'POST' });
+  };
+
+  async function runAnalysis(url, options) {
     hideError(); hideResults();
     showLoading(true);
     stepProgress(1);
-
-    const form = new FormData();
-    form.append('file', selectedFile);
 
     // Simulate step progression
     setTimeout(() => stepProgress(2), 600);
     setTimeout(() => stepProgress(3), 1800);
 
     try {
-      const r = await fetch(`${API}/api/agent1/analyze`, { method:'POST', body:form });
+      const r = await fetch(url, options);
       stepProgress(4);
       if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Server error'); }
       const data = await r.json();
@@ -320,7 +328,7 @@
       showLoading(false);
       showError(e.message);
     }
-  };
+  }
 
   function stepProgress(n) {
     ['step1','step2','step3','step4'].forEach((id,i) => {
