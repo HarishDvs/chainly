@@ -19,6 +19,7 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .graph import logistics_graph
+from .routes.warehouse import router as warehouse_router
 from .store.db import connect, init_db
 
 
@@ -51,6 +52,15 @@ def serve_agent2(): return FileResponse(str(ROOT / "frontend" / "agent2.html"))
 
 @app.get("/agent3")
 def serve_agent3(): return FileResponse(str(ROOT / "frontend" / "agent3.html"))
+
+@app.get("/fleet")
+def serve_fleet():
+    page = ROOT / "frontend" / "fleet.html"
+    if not page.exists():
+        raise HTTPException(status_code=404, detail="Fleet page not built yet")
+    return FileResponse(str(page))
+
+app.include_router(warehouse_router)
 
 _origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
