@@ -37,7 +37,13 @@ cd "/mnt/c/Users/Haris/Coding/ALL projects/chainly/ros2_ws"
 colcon build --symlink-install && source install/setup.bash
 colcon test --packages-select <pkg> && colcon test-result --verbose
 ```
-Launch commands are added here as each milestone lands.
+Simulation (headless Gazebo; add `gui:=true` for the 3D view):
+```
+ros2 launch warehouse_bringup sim.launch.py robots:=3
+ros2 run warehouse_bringup smoke_nav --robots robot1 robot2 robot3 --goals slot:ITM003 packing slot:ITM010
+python3 -m warehouse_sim.generate     # after editing warehouse_sim/config/layout.yaml (run in src/warehouse_sim)
+```
+Stop a sim: Ctrl-C, then `pkill -f "gz sim"` if Gazebo lingers.
 
 ## Rules
 
