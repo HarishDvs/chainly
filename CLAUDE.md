@@ -41,6 +41,9 @@ Simulation (headless Gazebo; add `gui:=true` for the 3D view):
 ```
 ros2 launch warehouse_bringup sim.launch.py robots:=3
 ros2 run warehouse_bringup smoke_nav --robots robot1 robot2 robot3 --goals slot:ITM003 packing slot:ITM010
+ros2 launch warehouse_bringup warehouse.launch.py robots:=3       # sim + fleet_manager
+ros2 run fleet_manager fleet_scenario --tasks pick:ITM001 pick:ITM003 putaway:ITM002
+ros2 topic echo /fleet/state --once
 python3 -m warehouse_sim.generate     # after editing warehouse_sim/config/layout.yaml (run in src/warehouse_sim)
 ```
 Stop a sim: Ctrl-C, then `pkill -f "gz sim"` if Gazebo lingers.
