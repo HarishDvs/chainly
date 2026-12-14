@@ -9,7 +9,7 @@ Follow the shape `fleet_manager` established. Every step is test-first.
 
 ## 1. Package
 - Python: `ament_python`, `package.xml` format 3, maintainer `harish@example.com`, license MIT,
-  `<test_depend>ament_copyright/flake8/pep257</test_depend>` are NOT used; just `python3-pytest`.
+  test deps: only `python3-pytest` (no ament_flake8/pep257 linters).
 - `setup.py` installs `config/*.yaml` and `launch/*.launch.py` into `share/<pkg>` and declares
   console scripts. C++: `ament_cmake`, `ament_cmake_gtest` for tests.
 
