@@ -30,7 +30,7 @@ made this way. Never edit a number by hand.
 5. **Stop chainly** (only the uvicorn you started) and check `free -m` in WSL is back to idle.
 
 ## Definitions (from `backend/store/metrics.py`)
-- Task time: first `queued` -> `completed`. Window: first `queued` -> last finished task.
+- Task time: first `queued` -> `completed`. Window: first `queued` -> last recorded event (so work after the last completion counts).
 - Utilization: time a robot held an assignment (`assigned` -> requeued/finished) / window.
 - Recovery: `requeued` -> reassigned to another robot, and `requeued` -> completed.
 - Times are when chainly recorded events, so each carries up to ~2 s of bridge latency. Say so when quoting them.

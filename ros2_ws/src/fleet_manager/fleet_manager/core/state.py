@@ -18,7 +18,7 @@ class FleetConfig:
     drain_per_m: float = 0.4          # SIMULATED battery
     idle_drain_per_s: float = 0.005
     charge_per_s: float = 1.0
-    park_after_s: float = 10.0        # an idle robot drives home after this long (0 = stay put)
+    park_after_s: float = 0.0         # >0: an idle robot drives home after this long (off: see fleet.yaml)
 
     def battery(self) -> BatteryConfig:
         return BatteryConfig(self.drain_per_m, self.idle_drain_per_s, self.charge_per_s)

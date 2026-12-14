@@ -62,7 +62,7 @@ def _walk_task(evs, busy: dict[str, float], recoveries: list[dict], task_id: int
 def compute(events: list[dict]) -> dict:
     tasks = _by_task(events)
     starts = [t for evs in tasks.values() for t, e in evs if e["status"] == "queued"]
-    ends = [t for evs in tasks.values() for t, e in evs if e["status"] in TERMINAL]
+    ends = [t for evs in tasks.values() for t, e in evs if e["status"] != "pending"]   # last event of any kind
     counts = {s: sum(1 for evs in tasks.values() if evs[-1][1]["status"] == s) for s in TERMINAL}
     window = (max(ends) - min(starts)) if starts and ends else 0.0
 
@@ -92,7 +92,7 @@ def to_markdown(m: dict, title: str) -> str:
         "(times are when chainly recorded each event; up to ~2 s bridge latency).", "",
         "| Metric | Value |", "|---|---|",
         f"| Completed / failed / cancelled | {m['completed']} / {m['failed']} / {m['cancelled']} |",
-        f"| Window (first queued -> last finished) | {m['window_s']} s |",
+        f"| Window (first queued -> last event) | {m['window_s']} s |",
         f"| Tasks/hour | {m['tasks_per_hour']} |",
         f"| Task time mean / p95 / max (queued -> completed) | {tt['mean']} / {tt['p95']} / {tt['max']} s |",
         "", "| Robot | Utilization (assigned time / window) |", "|---|---|",

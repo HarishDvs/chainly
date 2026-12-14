@@ -85,3 +85,16 @@ def test_pending_events_do_not_open_the_window():
     m = metrics.compute([ev(1, "pending", None, 0)] + [dict(e) for e in TWO_TASKS[:4]])
     # window starts at the first 'queued' (t=0 here too); a lone pending changes nothing
     assert m["window_s"] == 101.0
+
+
+def test_utilization_never_exceeds_the_window_when_work_continues_after_the_last_completion():
+    """A run that timed out had requeues after its last completed task: busy time fell outside
+    a window that ended at the last *finished* task, giving 125 % utilization."""
+    events = [
+        ev(1, "queued", None, 0), ev(1, "assigned", "robot1", 0), ev(1, "completed", "robot1", 100),
+        ev(2, "queued", None, 0), ev(2, "assigned", "robot2", 0), ev(2, "requeued", "robot2", 300),
+    ]
+    m = metrics.compute(events)
+    assert m["window_s"] == 300.0                      # last event of any kind
+    assert m["utilization"] == {"robot1": round(100 / 300, 3), "robot2": 1.0}
+    assert m["tasks_per_hour"] == round(1 / (300 / 3600), 1)
