@@ -321,20 +321,31 @@
   }
 
   async function setPOStatus(idx, status, poNumber) {
-    poStatuses[idx] = status;
     const card = document.getElementById(`pocard_${idx}`);
     const badge = document.getElementById(`poStatus_${idx}`);
+    const prev = { status: poStatuses[idx], card: card.className, badge: badge.className, text: badge.textContent };
+    poStatuses[idx] = status;
     card.className = 'po-card ' + status;
     badge.className = 'po-status status-' + status;
     badge.textContent = status.toUpperCase();
+    let detail = null;
     try {
-      await fetch(`${API}/api/agent3/decisions`, {
+      const r = await fetch(`${API}/api/agent3/decisions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ po_number: poNumber, status })
       });
+      if (!r.ok) detail = (await r.json().catch(() => ({}))).detail || `Error ${r.status}`;
     } catch (e) {
-      console.warn('PO decision not persisted:', e.message);
+      detail = 'Decision not saved (server unreachable)';
+    }
+    if (detail) {
+      // Decisions are final on the server: put the card back the way it was and say why.
+      poStatuses[idx] = prev.status;
+      card.className = prev.card;
+      badge.className = prev.badge;
+      badge.title = detail;
+      badge.textContent = `${prev.text} · ${detail}`;
     }
   }
 </script>

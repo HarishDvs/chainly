@@ -5,11 +5,12 @@ Serves static HTML files so everything runs from a single EB deployment.
 import csv as csv_module
 import json
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import Depends, FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,7 +20,10 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .graph import logistics_graph
+from .routes.purchase_orders import router as po_router
 from .routes.warehouse import router as warehouse_router
+from .store.purchase_orders import save_pos
+from .store.db import get_conn
 from .store.db import connect, init_db
 
 
@@ -61,6 +65,7 @@ def serve_fleet():
     return FileResponse(str(page))
 
 app.include_router(warehouse_router)
+app.include_router(po_router)
 
 _origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
@@ -94,14 +99,6 @@ class ForecastRequest(BaseModel):
     item_ids: list[str] = []   # empty = all items
 
 
-class PODecision(BaseModel):
-    po_number: str
-    status: str   # "approved" or "rejected"
-
-
-_po_decisions: dict[str, str] = {}  # po_number → status, session-scoped
-
-
 # ── Health ─────────────────────────────────────────────────────────────────
 @app.get("/health")
 def health():
@@ -113,7 +110,7 @@ def health():
 
 # ── Agent 1: Inventory + Alert ──────────────────────────────────────────────
 @app.post("/api/agent1/analyze")
-async def agent1_analyze(file: UploadFile = File(...)):
+async def agent1_analyze(file: UploadFile = File(...), conn: sqlite3.Connection = Depends(get_conn)):
     """
     Upload an inventory CSV. Runs Agent 1 (+ Agent 2 + Agent 3 if critical items).
     Returns full pipeline result.
@@ -136,6 +133,7 @@ async def agent1_analyze(file: UploadFile = File(...)):
     }
 
     result = logistics_graph.invoke(initial_state)
+    save_pos(conn, result.get("purchase_orders", []), source="llm")
 
     return JSONResponse({
         "agent1": {
@@ -207,25 +205,11 @@ def get_forecast_items():
 
 # ── Agent 3: Supplier / PO only ─────────────────────────────────────────────
 @app.post("/api/agent3/purchase-orders")
-async def agent3_po(file: UploadFile = File(...)):
+async def agent3_po(file: UploadFile = File(...), conn: sqlite3.Connection = Depends(get_conn)):
     """
     Upload inventory CSV — runs full pipeline and returns purchase orders.
     """
-    return await agent1_analyze(file)   # full pipeline always generates POs if critical
-
-
-# ── Agent 3: PO approval decisions ─────────────────────────────────────────
-@app.post("/api/agent3/decisions")
-def record_po_decision(body: PODecision):
-    if body.status not in ("approved", "rejected"):
-        raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
-    _po_decisions[body.po_number] = body.status
-    return {"ok": True, "po_number": body.po_number, "status": body.status}
-
-
-@app.get("/api/agent3/decisions")
-def get_po_decisions():
-    return JSONResponse({"decisions": _po_decisions})
+    return await agent1_analyze(file, conn)   # full pipeline always generates POs if critical
 
 
 # ── Data: sample inventory CSV download ─────────────────────────────────────

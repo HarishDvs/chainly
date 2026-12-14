@@ -1,0 +1,44 @@
+[
+  {
+    "po_number": "PO-DEMO-001",
+    "item_id": "ITM002",
+    "item_name": "Bubble Wrap Roll 50m",
+    "selected_supplier_id": "SUP001",
+    "selected_supplier_name": "PackMaster Supplies",
+    "selection_reason": "Demo PO (fixed data, no LLM): lowest lead time for packaging.",
+    "order_qty": 120,
+    "unit_price": 12.5,
+    "total_cost": 1500.0,
+    "estimated_delivery_days": 3,
+    "urgency": "critical",
+    "status": "PENDING"
+  },
+  {
+    "po_number": "PO-DEMO-002",
+    "item_id": "ITM005",
+    "item_name": "Pallet Wrap 500m",
+    "selected_supplier_id": "SUP001",
+    "selected_supplier_name": "PackMaster Supplies",
+    "selection_reason": "Demo PO (fixed data, no LLM): stock 8 against reorder point 40.",
+    "order_qty": 40,
+    "unit_price": 18.0,
+    "total_cost": 720.0,
+    "estimated_delivery_days": 3,
+    "urgency": "critical",
+    "status": "PENDING"
+  },
+  {
+    "po_number": "PO-DEMO-003",
+    "item_id": "ITM009",
+    "item_name": "Stretch Film 20mic",
+    "selected_supplier_id": "SUP001",
+    "selected_supplier_name": "PackMaster Supplies",
+    "selection_reason": "Demo PO (fixed data, no LLM): below reorder point.",
+    "order_qty": 60,
+    "unit_price": 14.5,
+    "total_cost": 870.0,
+    "estimated_delivery_days": 3,
+    "urgency": "high",
+    "status": "PENDING"
+  }
+]
