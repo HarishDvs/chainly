@@ -20,5 +20,6 @@ setup(
     description="rclpy fleet manager for the warehouse robots.",
     license="MIT",
     tests_require=["pytest"],
-    entry_points={"console_scripts": ["fleet_manager = fleet_manager.node:main"]},
+    entry_points={"console_scripts": ["fleet_manager = fleet_manager.node:main",
+                                      "fleet_scenario = fleet_manager.scenario:main"]},
 )

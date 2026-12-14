@@ -38,5 +38,22 @@ def test_layout_json_has_locations_and_aisles():
 
 def test_committed_files_up_to_date(tmp_path):
     generate.write_all(LAYOUT, tmp_path)
-    for rel in ("worlds/warehouse.sdf", "maps/warehouse.pgm", "maps/warehouse.yaml", "config/layout.json"):
+    for rel in ("worlds/warehouse.sdf", "maps/warehouse.pgm", "maps/warehouse.yaml", "config/layout.json",
+                "maps/keepout.pgm", "maps/keepout.yaml"):
         assert (tmp_path / rel).read_bytes() == (PKG / rel).read_bytes(), f"{rel} is stale: run the generator"
+
+
+def test_keepout_mask_makes_aisles_costly_not_forbidden():
+    """Aisle interiors get mid-grey (high cost, still plannable) so robots *passing by* route
+    around them, while a robot whose goal is inside an aisle can still enter it."""
+    img = generate.keepout_image(LAYOUT)
+    assert img.size == (280, 200)
+    assert _px(img, 7.0, 3.3) == 128      # aisle1 interior
+    assert _px(img, 2.0, 5.0) == 255      # west cross-aisle: free
+    assert _px(img, 7.0, 1.0) == 255      # bottom corridor: free
+    assert _px(img, 7.0, 2.3) == 255      # shelves are handled by the normal map
+
+
+def test_keepout_yaml_is_scale_mode():
+    text = generate.keepout_yaml("keepout.pgm")
+    assert "mode: scale" in text and "image: keepout.pgm" in text

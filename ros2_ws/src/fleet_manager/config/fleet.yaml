@@ -1,0 +1,18 @@
+# fleet_manager parameters. Battery figures are SIMULATED (tuned so a demo shows a charge cycle).
+fleet_manager:
+  ros__parameters:
+    use_sim_time: true
+    robots: ["robot1", "robot2", "robot3"]
+    tick_hz: 10.0
+    state_hz: 2.0
+    dwell_s: 3.0             # simulated load/unload time
+    low_battery_pct: 30.0    # no new tasks below this; go charge
+    charge_until_pct: 90.0
+    start_battery_pct: 100.0
+    fault_cooldown_s: 60.0
+    nav_retries: 1
+    nav_speed: 0.2
+    nav_slack_s: 20.0
+    drain_per_m: 0.4
+    idle_drain_per_s: 0.005
+    charge_per_s: 1.0

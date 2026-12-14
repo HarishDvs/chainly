@@ -44,3 +44,24 @@ def test_robot_bridge_has_no_clock():
     topics = {entry["topic_name"] for entry in cfg}
     assert "/clock" not in topics and "clock" not in topics
     assert {"odom", "tf", "scan", "cmd_vel", "joint_states", "imu"} <= topics
+
+
+def test_params_wire_keepout_filter_per_robot():
+    base = {"global_costmap": {"global_costmap": {"ros__parameters": {
+        "plugins": ["static_layer", "obstacle_layer", "inflation_layer"]}}}}
+    spec = robot_specs(LAYOUT, 2)[1]
+    gc = robot_params(base, spec)["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert gc["filters"] == ["keepout_filter"]
+    assert gc["keepout_filter"] == {"plugin": "nav2_costmap_2d::KeepoutFilter", "enabled": True,
+                                    "filter_info_topic": "/costmap_filter_info"}
+    assert gc["plugins"] == ["static_layer", "obstacle_layer", "inflation_layer"]
+
+
+def test_filter_server_params_shared_by_all_robots():
+    """One mask server for the whole fleet: the mask is identical for every robot, and three
+    copies timed out starting under load (robot3 never got its mask in a live run)."""
+    from warehouse_bringup.robots import filter_server_params
+    mask, info = filter_server_params("/maps/keepout.yaml")
+    assert mask["topic_name"] == "/keepout_filter_mask" and mask["yaml_filename"] == "/maps/keepout.yaml"
+    assert info["filter_info_topic"] == "/costmap_filter_info"
+    assert info["mask_topic"] == "/keepout_filter_mask" and info["type"] == 0

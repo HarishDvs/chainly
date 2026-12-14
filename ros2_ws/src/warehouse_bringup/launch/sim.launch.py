@@ -25,7 +25,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 
-from warehouse_bringup.robots import robot_params, robot_specs
+from warehouse_bringup.robots import filter_server_params, robot_params, robot_specs
 from warehouse_sim.layout import load
 
 
@@ -56,6 +56,24 @@ def _robot_actions(spec, params_file: Path, map_yaml: str, autostart: str) -> li
                 "use_composition": "True", "use_respawn": "False",
             }.items(),
         ),
+    ]
+
+
+def _keepout_actions() -> list:
+    """Fleet-wide aisle keepout filter (one mask for all robots): mask map server,
+    filter info server and the lifecycle manager that activates them. Both publish
+    transient-local, so robots whose costmaps start later still receive them."""
+    mask_yaml = os.path.join(get_package_share_directory("warehouse_sim"), "maps", "keepout.yaml")
+    mask, info = filter_server_params(mask_yaml)
+    return [
+        Node(package="nav2_map_server", executable="map_server", name="keepout_mask_server",
+             namespace="fleet", parameters=[mask]),
+        Node(package="nav2_map_server", executable="costmap_filter_info_server",
+             name="costmap_filter_info_server", namespace="fleet", parameters=[info]),
+        Node(package="nav2_lifecycle_manager", executable="lifecycle_manager",
+             name="lifecycle_manager_filters", namespace="fleet",
+             parameters=[{"use_sim_time": True, "autostart": True,
+                          "node_names": ["keepout_mask_server", "costmap_filter_info_server"]}]),
     ]
 
 
@@ -91,5 +109,6 @@ def generate_launch_description():
         ExecuteProcess(cmd=["gz", "sim", "-g"], output="screen", condition=IfCondition(LaunchConfiguration("gui"))),
         Node(package="ros_gz_bridge", executable="parameter_bridge", name="clock_bridge",
              arguments=["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"]),
+        *_keepout_actions(),
         OpaqueFunction(function=_robots),
     ])

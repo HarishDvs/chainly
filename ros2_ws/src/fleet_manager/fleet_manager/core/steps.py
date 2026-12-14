@@ -1,15 +1,20 @@
 """
 Turn "go to location X" into concrete steps.
 
-A location inside an aisle is reached through the aisle's nearer entry, with the
-aisle reserved before entering and released after leaving by the same entry.
-A robot never parks inside an aisle.
+A location inside an aisle is reached through the aisle's nearer entry. The aisle is
+reserved BEFORE the robot drives to the entry, so a robot that is refused waits where
+it is instead of crowding the mouth the holder must drive out of (a live run showed
+two robots jamming the entry and both goals timing out). The robot leaves by the same
+entry to an exit point EXIT_CLEARANCE beyond it, so it is clear of the mouth before the
+aisle is released. A robot never parks inside an aisle.
 """
 import math
 
 from warehouse_sim.layout import Layout
 
 from .model import Pose, Step, TaskSpec
+
+EXIT_CLEARANCE = 0.7   # metres past the entry: a robot length plus margin
 
 
 def _dist(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -33,12 +38,14 @@ def steps_to(location_id: str, from_xy: tuple[float, float], layout: Layout,
     side, entry = min((("west", aisle.west), ("east", aisle.east)), key=lambda s: _dist(from_xy, s[1]))
     facing_in = 0.0 if side == "west" else math.pi
     facing_out = math.pi - facing_in
+    outward = -1.0 if side == "west" else 1.0
+    exit_x = round(entry[0] + outward * EXIT_CLEARANCE, 3)
     return [
-        Step("NAV", pose=Pose(entry[0], entry[1], facing_in), label=f"{aisle_name} {side} entry"),
         Step("ACQUIRE", aisle=aisle_name),
+        Step("NAV", pose=Pose(entry[0], entry[1], facing_in), label=f"{aisle_name} {side} entry"),
         Step("NAV", pose=target, label=location_id),
         *dwell,
-        Step("NAV", pose=Pose(entry[0], entry[1], facing_out), label=f"{aisle_name} {side} exit"),
+        Step("NAV", pose=Pose(exit_x, entry[1], facing_out), label=f"{aisle_name} {side} exit"),
         Step("RELEASE", aisle=aisle_name),
     ]
 

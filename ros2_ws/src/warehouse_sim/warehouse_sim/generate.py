@@ -117,6 +117,44 @@ def map_yaml(image_name: str, resolution: float = RESOLUTION) -> str:
     )
 
 
+KEEPOUT_AISLE = 128    # mid-grey: ~50% cost in the planner's costmap (not lethal)
+
+
+def keepout_image(layout: Layout, resolution: float = RESOLUTION) -> Image.Image:
+    """
+    Keepout filter mask: aisle interiors are costly but NOT forbidden.
+
+    Nav2's planner happily cuts through an aisle as a shortcut while passing by, and
+    that would put an unreserved robot in a one-robot-wide aisle. With this mask a
+    passing robot prefers the cross-aisles and corridors, and a robot whose goal is
+    inside the aisle (it holds the reservation) can still plan into it.
+    """
+    w, h = round(layout.width / resolution), round(layout.height / resolution)
+    img = Image.new("L", (w, h), 255)
+    px = img.load()
+    aisles = [a.rect for a in layout.aisles.values()]
+    for col in range(w):
+        x = (col + 0.5) * resolution
+        for row in range(h):
+            y = (h - row - 0.5) * resolution
+            if any(r.contains(x, y) for r in aisles):
+                px[col, row] = KEEPOUT_AISLE
+    return img
+
+
+def keepout_yaml(image_name: str, resolution: float = RESOLUTION) -> str:
+    # scale mode: occupancy grows linearly with darkness (128 -> ~50), instead of trinary 0/100.
+    return (
+        f"image: {image_name}\n"
+        "mode: scale\n"
+        f"resolution: {resolution}\n"
+        "origin: [0.0, 0.0, 0.0]\n"
+        "negate: 0\n"
+        "occupied_thresh: 1.0\n"
+        "free_thresh: 0.0\n"
+    )
+
+
 def layout_json(layout: Layout) -> dict:
     return {
         "floor": {"width": layout.width, "height": layout.height},
@@ -151,6 +189,8 @@ def write_all(layout: Layout, out_dir: Path, backend_json: Path | None = None) -
     (out_dir / "worlds" / "warehouse.sdf").write_text(world_sdf(layout), newline="\n")
     (out_dir / "maps" / "warehouse.pgm").write_bytes(_pgm_bytes(map_image(layout)))
     (out_dir / "maps" / "warehouse.yaml").write_text(map_yaml("warehouse.pgm"), newline="\n")
+    (out_dir / "maps" / "keepout.pgm").write_bytes(_pgm_bytes(keepout_image(layout)))
+    (out_dir / "maps" / "keepout.yaml").write_text(keepout_yaml("keepout.pgm"), newline="\n")
     text = json.dumps(layout_json(layout), indent=2) + "\n"
     (out_dir / "config" / "layout.json").write_text(text, newline="\n")
     if backend_json is not None:
