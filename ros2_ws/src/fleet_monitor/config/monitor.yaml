@@ -1,0 +1,11 @@
+fleet_monitor:
+  ros__parameters:
+    use_sim_time: true
+    robots: ["robot1", "robot2", "robot3"]
+    stale_s: 2.0              # no odometry for this long -> DOWN
+    stuck_window_s: 15.0      # navigating and moved < stuck_min_move_m in this long -> STUCK
+    stuck_min_move_m: 0.1
+    battery_low_pct: 25.0     # battery is SIMULATED (published by fleet_manager)
+    battery_critical_pct: 10.0
+    evaluate_hz: 4.0
+    health_hz: 1.0

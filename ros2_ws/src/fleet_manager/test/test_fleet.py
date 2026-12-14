@@ -293,3 +293,62 @@ def test_finished_task_resubmitted_is_not_run_again(layout):
     assert core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing")) == (True, "already finished")
     sim.run(10)
     assert [s for s, _ in sim.statuses(1)].count("assigned") == 1
+
+
+def _run_until(sim, cond, limit=300):
+    for _ in range(limit):
+        sim.step()
+        if cond():
+            return
+    raise AssertionError("condition never met")
+
+
+def test_robot_down_inside_aisle_keeps_it_blocked_until_recovered(layout):
+    """A robot that dies *inside* an aisle physically blocks it: the reservation must stay,
+    or the next robot is sent into a blocked one-robot-wide aisle."""
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    _run_until(sim, lambda: any(r["step"].startswith("DWELL") for r in core.snapshot()["robots"]))
+    victim = next(r["name"] for r in core.snapshot()["robots"] if r["step"].startswith("DWELL"))
+    sim.apply(core.robot_down(victim, "no odometry"))
+    assert f"aisle3={victim}" in core.snapshot()["reservations"]
+    sim.run(30)                                           # the requeued task waits for aisle3
+    assert not any(e.status == "completed" for e in sim.events)
+    core.robot_up(victim)                                 # operator recovered it
+    t_up = sim.t
+    sim.run(5)
+    first = next(c for t, c in sim.commands if t > t_up and isinstance(c, Navigate))
+    assert first.robot == victim and first.label.startswith("aisle3") and "exit" in first.label
+    sim.run(120)
+    assert sim.statuses(1)[-1][0] == "completed"
+    assert core.snapshot()["reservations"] == []
+
+
+def test_robot_down_outside_aisle_releases_reservation(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=6.0)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    _run_until(sim, lambda: any(r["aisle_held"] for r in core.snapshot()["robots"]))
+    holder = next(r["name"] for r in core.snapshot()["robots"] if r["aisle_held"])
+    sim.apply(core.robot_down(holder, "no odometry"))      # still driving to the entry
+    assert core.snapshot()["reservations"] == []
+
+
+def test_nav_failure_inside_aisle_keeps_it_then_evacuates_after_cooldown(layout):
+    """Seen live: a robot's Nav2 aborted while it was inside aisle3, the aisle was released,
+    and another robot was sent in on top of it."""
+    core = _core(layout)
+    failing = {"on": False}
+    sim = FakeSim(core, layout, outcome=lambda robot, cmd: not failing["on"])
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    _run_until(sim, lambda: any(r["step"].startswith("DWELL") for r in core.snapshot()["robots"]))
+    victim = next(r["name"] for r in core.snapshot()["robots"] if r["step"].startswith("DWELL"))
+    failing["on"] = True
+    _run_until(sim, lambda: _robot(core.snapshot(), victim)["state"] == "FAULT")
+    assert f"aisle3={victim}" in core.snapshot()["reservations"]
+    failing["on"] = False
+    sim.run(CFG.fault_cooldown_s + 5)                     # cooldown over -> evacuate, release
+    assert f"aisle3={victim}" not in core.snapshot()["reservations"]
+    sim.run(120)
+    assert sim.statuses(1)[-1][0] == "completed"

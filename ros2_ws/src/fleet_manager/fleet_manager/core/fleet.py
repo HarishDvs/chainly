@@ -15,7 +15,7 @@ from .battery import SimBattery
 from .model import INTERNAL_TASK_BASE, CancelNav, Navigate, Pose, Step, StopRobot, TaskEvent, TaskSpec
 from .reservations import Reservations
 from .state import FleetConfig, RobotRuntime
-from .steps import steps_to, task_steps
+from .steps import exit_steps, steps_to, task_steps
 
 CHAINLY_KINDS = ("putaway", "pick")
 
@@ -105,6 +105,7 @@ class FleetCore:
         return True, f"{robot} {'paused' if paused else 'resumed'}"
 
     def robot_down(self, robot: str, reason: str) -> list:
+        """Requeue its task. A robot that died inside its aisle keeps it blocked (see _fail_task)."""
         rt = self.robots[robot]
         if rt.mode != "DOWN":
             self._fail_task(rt, f"robot down: {reason}", new_mode="DOWN")
@@ -113,7 +114,7 @@ class FleetCore:
     def robot_up(self, robot: str) -> None:
         rt = self.robots[robot]
         if rt.mode == "DOWN":
-            rt.mode = "IDLE"
+            rt.mode = "IDLE"            # if it still holds an aisle, tick() evacuates it first
 
     def on_pose(self, robot: str, x: float, y: float, yaw: float) -> None:
         self.robots[robot].pose = Pose(x, y, yaw)
@@ -159,7 +160,12 @@ class FleetCore:
                 self._run_steps(rt)
         if not self.estop:
             for rt in self.robots.values():
-                if rt.mode == "IDLE" and not rt.paused and rt.battery.pct < self.cfg.low_battery_pct:
+                if rt.mode != "IDLE" or rt.paused:
+                    continue
+                held = self.reservations.held_by(rt.name)
+                if held is not None:
+                    self._start_internal(rt, "evacuate", held, exit_steps(held, (rt.pose.x, rt.pose.y), self.layout))
+                elif rt.battery.pct < self.cfg.low_battery_pct:
                     self._start_charge(rt)
             self._assign()
         return self.drain_commands()
@@ -219,9 +225,17 @@ class FleetCore:
             return
         self._fail_task(rt, detail, new_mode="FAULT")
 
+    def _inside_held_aisle(self, rt: RobotRuntime) -> bool:
+        held = self.reservations.held_by(rt.name)
+        return held is not None and self.layout.aisles[held].rect.contains(rt.pose.x, rt.pose.y)
+
     def _fail_task(self, rt: RobotRuntime, detail: str, new_mode: str) -> None:
         self._stop_nav(rt)
-        self.reservations.release(rt.name)
+        # A robot that failed *inside* its aisle is still physically in it: keep the aisle
+        # reserved, or the next robot is sent into a blocked one-robot-wide aisle. It is
+        # evacuated (drive out, then release) once it is IDLE again.
+        if not self._inside_held_aisle(rt):
+            self.reservations.release(rt.name)
         task = rt.task
         rt.clear_task()
         rt.mode, rt.charger = new_mode, None

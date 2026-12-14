@@ -10,6 +10,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/RobotState.msg"
   "msg/FleetState.msg"
   "msg/TaskEvent.msg"
+  "msg/RobotHealth.msg"
+  "msg/Alert.msg"
   "srv/SubmitTask.srv"
   "srv/CancelTask.srv"
   "srv/SetEStop.srv"

@@ -15,6 +15,7 @@ from launch.substitutions import LaunchConfiguration
 def generate_launch_description():
     bringup = get_package_share_directory("warehouse_bringup")
     fleet = get_package_share_directory("fleet_manager")
+    monitor = get_package_share_directory("fleet_monitor")
     return LaunchDescription([
         DeclareLaunchArgument("robots", default_value="3"),
         DeclareLaunchArgument("gui", default_value="false"),
@@ -24,5 +25,7 @@ def generate_launch_description():
         # Give Gazebo and the Nav2 stacks a head start; the fleet manager also tolerates
         # action servers that aren't ready yet (a NAV to a not-ready server counts as a failure).
         TimerAction(period=20.0, actions=[IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(fleet, "launch", "fleet.launch.py")))]),
+            PythonLaunchDescriptionSource(os.path.join(fleet, "launch", "fleet.launch.py"))),
+            IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(monitor, "launch", "monitor.launch.py")))]),
     ])

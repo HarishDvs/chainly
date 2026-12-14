@@ -19,7 +19,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState
-from warehouse_interfaces.msg import FleetState, RobotState, Task, TaskEvent as TaskEventMsg
+from warehouse_interfaces.msg import FleetState, RobotHealth, RobotState, Task, TaskEvent as TaskEventMsg
 from warehouse_interfaces.srv import CancelTask, PauseRobot, SendGoal, SetEStop, SubmitTask
 from warehouse_sim.layout import load
 
@@ -62,6 +62,10 @@ class FleetManagerNode(Node):
             self.create_subscription(PoseWithCovarianceStamped, f"/{r}/amcl_pose", partial(self._on_amcl, r), AMCL_QOS)
             self.create_subscription(Odometry, f"/{r}/odom", partial(self._on_odom, r), qos_profile_sensor_data)
 
+        # Failure handling: fleet_monitor (rclcpp) decides when a robot is DOWN; we requeue its task.
+        self.create_subscription(RobotHealth, "/fleet/health", self._on_health,
+                                 QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE,
+                                            durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.state_pub = self.create_publisher(FleetState, "/fleet/state", LATCHED)
         self.event_pub = self.create_publisher(TaskEventMsg, "/fleet/task_events", EVENTS)
         self.create_service(SubmitTask, "/fleet/submit_task", self._srv_submit)
@@ -88,6 +92,18 @@ class FleetManagerNode(Node):
         self.last_odom[robot] = (x, y)
         if last is not None:
             self.core.on_odom_distance(robot, math.hypot(x - last[0], y - last[1]))
+
+    def _on_health(self, msg: RobotHealth) -> None:
+        if msg.robot not in self.core.robots:
+            return
+        if msg.status == "DOWN":
+            if self.core.robots[msg.robot].mode != "DOWN":
+                self.get_logger().error(f"{msg.robot} is DOWN (fleet_monitor): requeueing its task")
+            self.deferred.pop(msg.robot, None)
+            self._execute(self.core.robot_down(msg.robot, f"no odometry for {msg.odom_age_s:.1f}s"))
+        elif self.core.robots[msg.robot].mode == "DOWN":
+            self.get_logger().info(f"{msg.robot} is back ({msg.status})")
+            self.core.robot_up(msg.robot)
 
     def _tick(self) -> None:
         for robot, cmd in list(self.deferred.items()):

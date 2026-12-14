@@ -55,3 +55,14 @@ def task_steps(task: TaskSpec, start_xy: tuple[float, float], layout: Layout, dw
     pickup = layout.locations[task.from_loc]
     return (steps_to(task.from_loc, start_xy, layout, dwell_s, "load")
             + steps_to(task.to_loc, (pickup.x, pickup.y), layout, dwell_s, "unload"))
+
+
+def exit_steps(aisle_name: str, from_xy: tuple[float, float], layout: Layout) -> list[Step]:
+    """Leave an aisle by its nearer entry to the exit point, then release it."""
+    aisle = layout.aisles[aisle_name]
+    side, entry = min((("west", aisle.west), ("east", aisle.east)), key=lambda s: _dist(from_xy, s[1]))
+    outward = -1.0 if side == "west" else 1.0
+    facing_out = math.pi if side == "west" else 0.0
+    exit_x = round(entry[0] + outward * EXIT_CLEARANCE, 3)
+    return [Step("NAV", pose=Pose(exit_x, entry[1], facing_out), label=f"{aisle_name} {side} exit"),
+            Step("RELEASE", aisle=aisle_name)]
