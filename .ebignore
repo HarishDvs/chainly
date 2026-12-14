@@ -27,3 +27,6 @@ ros2_ws/
 .claude/
 docs/
 .superpowers/
+
+# Local SQLite (robot stock, tasks, POs) must never ship to the public deploy
+*.db

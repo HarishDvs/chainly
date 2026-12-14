@@ -6,7 +6,7 @@ Terminal states are final, so a re-sent 'completed' can't apply stock twice.
 import sqlite3
 
 from . import stock
-from .db import utcnow
+from .db import utcnow, write_txn
 
 OPEN = stock.OPEN_STATUSES
 TERMINAL = ("completed", "failed", "cancelled")
@@ -68,7 +68,7 @@ def create_putaway(
 
 def create_pick(conn: sqlite3.Connection, item_id: str, qty: int, source_ref: str | None) -> dict:
     """Outbound: shelf slot -> packing station. Reserves stock until the task closes."""
-    with conn:
+    with write_txn(conn):
         if not _item_exists(conn, item_id):
             raise NotFound(item_id)
         available = stock.available_stock(conn, item_id)
@@ -99,7 +99,7 @@ def apply_event(
     conn: sqlite3.Connection, task_id: int, status: str, robot: str | None, detail: str | None
 ) -> dict:
     """Move a task to `status`; on 'completed' the stock change lands in the same transaction."""
-    with conn:
+    with write_txn(conn):
         task = get_task(conn, task_id)
         if status not in TRANSITIONS.get(task["status"], ()):
             raise InvalidTransition(f"{task['status']} -> {status}")

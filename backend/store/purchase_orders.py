@@ -7,14 +7,24 @@ import sqlite3
 from pathlib import Path
 
 from . import tasks
-from .db import utcnow
+from .db import utcnow, write_txn
 
 DEMO_POS = Path(__file__).resolve().parent.parent / "data" / "sample" / "demo_pos.json"
 
 
+def as_qty(value) -> int | None:
+    """LLMs return 120, 120.0 or "120": accept whole positive numbers, reject the rest."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if isinstance(value, int) and value > 0 else None
+
+
 def _valid(conn: sqlite3.Connection, po: dict) -> bool:
-    qty = po.get("order_qty")
-    if not isinstance(qty, int) or isinstance(qty, bool) or qty <= 0:
+    if as_qty(po.get("order_qty")) is None:
         return False
     if not po.get("po_number") or not po.get("item_id"):
         return False
@@ -24,7 +34,7 @@ def _valid(conn: sqlite3.Connection, po: dict) -> bool:
 def save_pos(conn: sqlite3.Connection, pos: list[dict], source: str) -> list[str]:
     """Store POs (one line each, as the supplier agent produces them). Invalid or duplicate POs are skipped."""
     saved = []
-    with conn:
+    with write_txn(conn):
         for po in pos:
             if not _valid(conn, po):
                 continue
@@ -39,7 +49,7 @@ def save_pos(conn: sqlite3.Connection, pos: list[dict], source: str) -> list[str
                 continue
             conn.execute(
                 "INSERT INTO po_lines (po_number, item_id, qty, unit_price) VALUES (?, ?, ?, ?)",
-                (po["po_number"], po["item_id"], po["order_qty"], po.get("unit_price")),
+                (po["po_number"], po["item_id"], as_qty(po["order_qty"]), po.get("unit_price")),
             )
             saved.append(po["po_number"])
     return saved
@@ -52,16 +62,21 @@ def _task_ids(conn: sqlite3.Connection, po_number: str) -> list[int]:
     return [r[0] for r in rows]
 
 
+def _status(conn: sqlite3.Connection, po_number: str) -> str | None:
+    row = conn.execute("SELECT status FROM purchase_orders WHERE po_number = ?", (po_number,)).fetchone()
+    return row["status"] if row else None
+
+
 def decide(conn: sqlite3.Connection, po_number: str, status: str, create_tasks: bool) -> dict:
     """Record a decision. Decisions are final; approving (in local mode) creates one putaway per line."""
-    row = conn.execute("SELECT status FROM purchase_orders WHERE po_number = ?", (po_number,)).fetchone()
-    if row is None:
-        raise tasks.NotFound(po_number)
-    if row["status"] == status:
-        return {"po_number": po_number, "status": status, "task_ids": _task_ids(conn, po_number)}
-    if row["status"] != "pending":
-        raise tasks.InvalidTransition(f"PO already {row['status']}")
-    with conn:
+    with write_txn(conn):
+        current = _status(conn, po_number)
+        if current is None:
+            raise tasks.NotFound(po_number)
+        if current == status:
+            return {"po_number": po_number, "status": status, "task_ids": _task_ids(conn, po_number)}
+        if current != "pending":
+            raise tasks.InvalidTransition(f"PO already {current}")
         conn.execute(
             "UPDATE purchase_orders SET status = ?, decided_at = ? WHERE po_number = ?",
             (status, utcnow(), po_number),

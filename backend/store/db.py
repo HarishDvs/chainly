@@ -7,6 +7,7 @@ Every query in backend/store uses ? placeholders, never string building.
 import csv
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
@@ -115,6 +116,27 @@ def _seed_items(conn: sqlite3.Connection) -> None:
         " VALUES (?, ?, ?, ?, ?, ?, ?)",
         rows,
     )
+
+
+@contextmanager
+def write_txn(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """
+    A transaction that takes SQLite's write lock *before* the first read.
+
+    Check-then-write code (is this transition legal? is there enough stock?) must
+    run inside one: with Python's default deferred BEGIN, two requests can both pass
+    the check and then both write. BEGIN IMMEDIATE makes the second one wait (up to
+    the connection timeout) and then read the first one's result.
+    """
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
 
 
 def get_conn() -> Iterator[sqlite3.Connection]:

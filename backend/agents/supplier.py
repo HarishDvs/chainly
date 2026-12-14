@@ -3,11 +3,21 @@ Agent 3 — Supplier Agent
 Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Orders via Groq.
 """
 import json
+import secrets
 from datetime import datetime
 from groq import Groq
 from ..state import AgentState
 
 PO_TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
+
+
+def stamp_po_numbers(pos: list[dict], now: datetime) -> list[dict]:
+    """PO-<timestamp>-<run id>-<n>. The random run id keeps two runs in the same second apart."""
+    run_id = secrets.token_hex(2).upper()
+    for i, po in enumerate(pos, 1):
+        po["po_number"] = f"PO-{now.strftime(PO_TIMESTAMP_FORMAT)}-{run_id}-{i:03d}"
+        po["created_at"] = now.isoformat()
+    return pos
 
 
 def _call_groq(api_key: str, prompt: str) -> str:
@@ -90,10 +100,7 @@ Return ONLY valid JSON, no markdown, no explanation:
         return {**state, "agent3_error": f"LLM call failed: {e}"}
 
     # Stamp with timestamp
-    ts = datetime.now().strftime(PO_TIMESTAMP_FORMAT)
-    for i, po in enumerate(result.get("purchase_orders", []), 1):
-        po["po_number"] = f"PO-{ts}-{i:03d}"
-        po["created_at"] = datetime.now().isoformat()
+    stamp_po_numbers(result.get("purchase_orders", []), datetime.now())
 
     return {
         **state,

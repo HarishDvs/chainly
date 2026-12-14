@@ -56,3 +56,10 @@ def test_list_decisions_only_decided(conn):
     pos.load_demo_pos(conn)
     pos.decide(conn, "PO-DEMO-002", "rejected", create_tasks=True)
     assert pos.list_decisions(conn) == {"PO-DEMO-002": "rejected"}
+
+
+def test_save_pos_accepts_whole_number_float_and_digit_string(conn):
+    saved = pos.save_pos(conn, [_po("PO-F", qty=120.0), _po("PO-S", qty="60"), _po("PO-H", qty=12.5)], source="llm")
+    assert saved == ["PO-F", "PO-S"]
+    qtys = [r[0] for r in conn.execute("SELECT qty FROM po_lines ORDER BY id")]
+    assert qtys == [120, 60]
