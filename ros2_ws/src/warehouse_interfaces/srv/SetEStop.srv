@@ -1,0 +1,5 @@
+# Software e-stop for the whole fleet. NOT a safety-rated stop.
+bool engaged
+---
+bool ok
+string message

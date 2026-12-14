@@ -1,0 +1,9 @@
+# Manual goal for one idle robot: a named layout location, or x/y/yaw if location is empty.
+string robot
+string location
+float64 x
+float64 y
+float64 yaw
+---
+bool ok
+string message

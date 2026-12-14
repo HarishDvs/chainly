@@ -1,0 +1,5 @@
+string robot
+bool paused
+---
+bool ok
+string message
