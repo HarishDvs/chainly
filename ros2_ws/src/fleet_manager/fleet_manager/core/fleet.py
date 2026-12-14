@@ -27,6 +27,7 @@ class FleetCore:
         self.queue: list[TaskSpec] = []
         self.tasks: dict[int, dict] = {}            # open tasks, for snapshots
         self.excluded: dict[int, set[str]] = {}     # task id -> robots that failed it
+        self.finished: set[int] = set()             # chainly task ids already completed/cancelled
         self.reservations = Reservations()
         self.estop = False
         self.now = 0.0
@@ -39,6 +40,8 @@ class FleetCore:
     def submit(self, spec: TaskSpec) -> tuple[bool, str]:
         if spec.id in self.tasks:
             return True, "already known"
+        if spec.id in self.finished:
+            return True, "already finished"         # a retried submit must not redo the work
         if spec.kind not in CHAINLY_KINDS:
             return False, f"unknown task kind {spec.kind!r}"
         for loc in (spec.from_loc, spec.to_loc):
@@ -130,6 +133,11 @@ class FleetCore:
             self._next_step(rt)
         else:
             self._nav_failed(rt, "navigation aborted")
+
+    def nav_is_current(self, robot: str, seq: int) -> bool:
+        """False if goal `seq` was superseded (cancelled, e-stop, pause) before Nav2 accepted it."""
+        rt = self.robots.get(robot)
+        return rt is not None and rt.nav_inflight and rt.nav_seq == seq
 
     def drain_commands(self) -> list:
         out, self._pending = self._pending, []
@@ -280,6 +288,8 @@ class FleetCore:
             entry["status"], entry["robot"] = status, robot
         if status in ("completed", "cancelled", "failed"):
             self.tasks.pop(task.id, None)
+            if task.kind in CHAINLY_KINDS:
+                self.finished.add(task.id)
         if task.kind in CHAINLY_KINDS:
             self._pending.append(TaskEvent(task.id, status, robot, detail))
 

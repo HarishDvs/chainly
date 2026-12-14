@@ -267,3 +267,29 @@ def test_submit_validation(layout):
     assert core.submit(TaskSpec(1, "putaway", "ITM002", 10, "dock", "slot:ITM002")) == (True, "already known")
     assert core.submit(TaskSpec(2, "pick", "ITM999", 1, "slot:ITM999", "packing"))[0] is False
     assert core.submit(TaskSpec(3, "teleport", "ITM001", 1, "dock", "packing"))[0] is False
+
+
+def test_goal_superseded_before_acceptance_is_not_current(layout):
+    """The node asks this when Nav2 accepts a goal: if e-stop/pause/cancel happened while the
+    goal was still being accepted (no handle to cancel yet), it must cancel it right away."""
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    sim.step()
+    sim.step()                    # tick 1 assigns, tick 2 sends the first goal
+    nav = next(c for _, c in sim.commands if isinstance(c, Navigate))
+    assert core.nav_is_current(nav.robot, nav.seq)
+    core.set_estop(True)
+    assert not core.nav_is_current(nav.robot, nav.seq)
+    assert not core.nav_is_current("robot9", 1)
+
+
+def test_finished_task_resubmitted_is_not_run_again(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    sim.run(60)
+    assert sim.statuses(1)[-1][0] == "completed"
+    assert core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing")) == (True, "already finished")
+    sim.run(10)
+    assert [s for s, _ in sim.statuses(1)].count("assigned") == 1

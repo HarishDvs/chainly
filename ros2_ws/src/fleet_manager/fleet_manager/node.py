@@ -133,6 +133,11 @@ class FleetManagerNode(Node):
         if not handle.accepted:
             self.core.on_nav_result(robot, seq, False)
             return
+        if not self.core.nav_is_current(robot, seq):
+            # e-stop / pause / cancel arrived while this goal was being accepted, when there
+            # was no handle to cancel yet: cancel it now, or the robot would drive on.
+            handle.cancel_goal_async()
+            return
         self.goal_handles[robot] = (seq, handle)
         handle.get_result_async().add_done_callback(partial(self._on_result, robot, seq))
 
