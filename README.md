@@ -128,6 +128,29 @@ Open `http://localhost:8000`
 | `GET` | `/api/sample-inventory` | Returns sample inventory CSV as JSON |
 | `GET` | `/download/sample-inventory.csv` | Download sample CSV file |
 | `GET` | `/health` | Health check + Groq config status |
+| `POST` | `/api/agent1/analyze-stock` | Run the pipeline on the live warehouse stock (SQLite) |
+| `POST/GET` | `/api/agent3/decisions` | Approve/reject a PO; approving creates robot putaway tasks (local mode) |
+| `GET` | `/api/warehouse/stock` | Stock with reserved/available |
+| `GET/POST` | `/api/warehouse/tasks` | List robot tasks / dispatch an order (pick task) |
+| `POST` | `/api/warehouse/tasks/{id}/events` | Task status from the ROS order bridge (needs `X-Bridge-Token`) |
+| `POST` | `/api/warehouse/demo-pos` | Load 3 fixed demo POs (no LLM) |
+
+---
+
+## Warehouse fleet (in progress)
+
+chainly is being extended with a ROS 2 Jazzy robot fleet (Gazebo + Nav2 + 3 TurtleBot3).
+Design: `docs/superpowers/specs/2026-12-14-warehouse-fleet-design.md`. Measured runs: `docs/fleet/metrics/`.
+
+Built so far: SQLite store (`backend/store/`), the task state machine and stock moves, and the warehouse API above.
+
+| Env var | Meaning |
+|---|---|
+| `CHAINLY_DB_PATH` | SQLite file (default `backend/data/chainly.db`, created and seeded on first start) |
+| `WAREHOUSE_MODE` | `local` enables task/stock writes; anything else (e.g. on AWS) returns 403 for them |
+| `WAREHOUSE_BRIDGE_TOKEN` | Shared secret for the ROS order bridge |
+
+Tests: `pip install -r requirements-dev.txt` then `python -m pytest -q`.
 
 ---
 
