@@ -413,3 +413,61 @@ def test_manual_goal_refused_while_robot_still_holds_an_aisle(layout):
     core.robot_up(robot)                                   # IDLE, still holds aisle3, no tick yet
     ok, msg = core.send_goal(robot, location="slot:ITM001")
     assert not ok and "aisle3" in msg
+
+
+def _park_core(layout, park_after_s=5.0):
+    import dataclasses
+    return FleetCore(layout, ROBOTS, dataclasses.replace(CFG, park_after_s=park_after_s))
+
+
+def _home(layout, robot):
+    p = layout.locations[f"charger{ROBOTS.index(robot) + 1}"]
+    return p.x, p.y
+
+
+def test_idle_robot_drives_home_instead_of_staying_at_the_station(layout):
+    """Measured in the 20-task run: idle robots stayed at packing, the next robots crowded in,
+    bumped, and AMCL lost track (one robot 6-9 m off). Idle robots now park at home."""
+    core = _park_core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    _run_until(sim, lambda: sim.statuses(1) and sim.statuses(1)[-1][0] == "completed")
+    robot = sim.statuses(1)[-1][1]
+    pk = layout.locations["packing"]
+    assert _xy(core, robot) == (pk.x, pk.y)
+    sim.run(20)
+    assert _xy(core, robot) == _home(layout, robot)
+    assert _robot(core.snapshot(), robot)["state"] == "IDLE"
+
+
+def test_robot_on_its_way_home_can_take_new_work(layout):
+    core = _park_core(layout, park_after_s=1.0)
+    sim = FakeSim(core, layout, travel_s=30.0)
+    core.on_pose("robot1", 12.0, 1.0, 0.0)                 # far from home
+    sim.run(2)
+    assert _robot(core.snapshot(), "robot1")["step"].startswith("NAV to charger1")
+    for r in ("robot2", "robot3"):
+        core.pause(r, True)
+    core.submit(TaskSpec(1, "pick", "ITM001", 1, "slot:ITM001", "packing"))
+    sim.run(1)
+    assert sim.statuses(1)[0] == ("assigned", "robot1")
+    assert any(isinstance(c, CancelNav) and c.robot == "robot1" for _, c in sim.commands)
+
+
+def test_robot_charges_at_its_own_home_charger(layout):
+    core = _park_core(layout)
+    sim = FakeSim(core, layout)
+    core.set_battery("robot3", 10.0)
+    core.on_pose("robot3", 1.0, 9.0, 0.0)                  # right next to charger1
+    sim.run(30)
+    assert _xy(core, "robot3") == _home(layout, "robot3")
+
+
+def test_failed_park_leaves_robot_idle_and_is_not_retried(layout):
+    core = _park_core(layout, park_after_s=1.0)
+    sim = FakeSim(core, layout, outcome=lambda robot, cmd: not (robot == "robot1" and "charger" in cmd.label))
+    core.on_pose("robot1", 12.0, 1.0, 0.0)
+    sim.run(20)
+    navs = [c for _, c in sim.commands if isinstance(c, Navigate) and c.robot == "robot1"]
+    assert len(navs) == 2                                  # first try + one retry, then it gives up
+    assert _robot(core.snapshot(), "robot1")["state"] == "IDLE"

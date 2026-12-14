@@ -18,6 +18,7 @@ class FleetConfig:
     drain_per_m: float = 0.4          # SIMULATED battery
     idle_drain_per_s: float = 0.005
     charge_per_s: float = 1.0
+    park_after_s: float = 10.0        # an idle robot drives home after this long (0 = stay put)
 
     def battery(self) -> BatteryConfig:
         return BatteryConfig(self.drain_per_m, self.idle_drain_per_s, self.charge_per_s)
@@ -42,6 +43,8 @@ class RobotRuntime:
     waiting_for: str = ""
     charger: str | None = None
     sent_active: bool = False
+    idle_since: float = 0.0
+    park_failed: bool = False         # don't retry parking until it has worked again
 
     @property
     def step(self) -> Step | None:

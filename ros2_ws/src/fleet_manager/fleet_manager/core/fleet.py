@@ -35,6 +35,9 @@ class FleetCore:
         self._seq = 0
         self._next_internal = INTERNAL_TASK_BASE
         self.chargers = sorted(k for k in layout.locations if k.startswith("charger"))
+        # Each robot has a home: the charger it starts at. It charges there and parks there when
+        # idle, so finished robots don't crowd shared stations (packing, dock).
+        self.home = dict(zip(robot_names, self.chargers))
 
     # ---- inputs -------------------------------------------------------------------
     def submit(self, spec: TaskSpec) -> tuple[bool, str]:
@@ -155,6 +158,8 @@ class FleetCore:
     def tick(self, now: float) -> list:
         dt, self.now = max(0.0, now - self.now), now
         for rt in self.robots.values():
+            if rt.mode != "IDLE":
+                rt.idle_since = now
             rt.battery.update(0.0, dt, charging=rt.mode == "CHARGING")
             if rt.mode == "FAULT" and now >= rt.fault_until:
                 rt.mode = "IDLE"
@@ -175,7 +180,18 @@ class FleetCore:
                 elif rt.battery.pct < self.cfg.low_battery_pct:
                     self._start_charge(rt)
             self._assign()
+            for rt in self.robots.values():
+                if self._should_park(rt):
+                    home = self.home[rt.name]
+                    self._start_internal(rt, "park", home, steps_to(home, (rt.pose.x, rt.pose.y), self.layout, 0.0, ""))
         return self.drain_commands()
+
+    def _should_park(self, rt: RobotRuntime) -> bool:
+        if (rt.mode != "IDLE" or rt.paused or rt.park_failed or self.cfg.park_after_s <= 0 or rt.name not in self.home
+                or self.now - rt.idle_since < self.cfg.park_after_s or self.reservations.held_by(rt.name)):
+            return False
+        h = self.layout.locations[self.home[rt.name]]
+        return math.hypot(rt.pose.x - h.x, rt.pose.y - h.y) > 0.3
 
     # ---- internals ----------------------------------------------------------------
     def _halted(self, rt: RobotRuntime) -> bool:
@@ -230,6 +246,11 @@ class FleetCore:
         if rt.retries < self.cfg.nav_retries:
             rt.retries += 1                         # re-sent on the next tick
             return
+        if rt.task is not None and rt.task.kind == "park":
+            self.tasks.pop(rt.task.id, None)        # couldn't get home: stay put, available for work
+            rt.clear_task()
+            rt.mode, rt.park_failed = "IDLE", True
+            return
         self._fail_task(rt, detail, new_mode="FAULT")
 
     def _inside_held_aisle(self, rt: RobotRuntime) -> bool:
@@ -281,9 +302,14 @@ class FleetCore:
         rt.clear_task()
         rt.task, rt.steps, rt.mode = spec, steps, "BUSY"
 
+    def _available(self, rt: RobotRuntime) -> bool:
+        return rt.mode == "IDLE" or (rt.mode == "BUSY" and rt.task is not None and rt.task.kind == "park")
+
     def _start_charge(self, rt: RobotRuntime) -> None:
         taken = {r.charger for r in self.robots.values() if r.charger}
         free = [c for c in self.chargers if c not in taken]
+        if self.home.get(rt.name) in free:
+            free = [self.home[rt.name]]             # its own charger when free
         if not free:
             return
         here = (rt.pose.x, rt.pose.y)
@@ -298,7 +324,7 @@ class FleetCore:
             if excluded >= set(self.robots):
                 excluded.clear()                    # every robot failed it once: let all retry
             candidates = [(n, (r.pose.x, r.pose.y)) for n, r in self.robots.items()
-                          if r.mode == "IDLE" and not r.paused and n not in excluded
+                          if self._available(r) and not r.paused and n not in excluded
                           and r.battery.pct >= self.cfg.low_battery_pct]
             pickup = self.layout.locations[task.from_loc]
             name = choose_robot((pickup.x, pickup.y), candidates)
@@ -306,6 +332,10 @@ class FleetCore:
                 continue
             rt = self.robots[name]
             self.queue.remove(task)
+            rt.park_failed = False
+            if rt.task is not None:                 # was driving home: drop that
+                self._stop_nav(rt)
+                self.tasks.pop(rt.task.id, None)
             rt.clear_task()
             rt.task, rt.mode = task, "BUSY"
             rt.steps = task_steps(task, (rt.pose.x, rt.pose.y), self.layout, self.cfg.dwell_s)

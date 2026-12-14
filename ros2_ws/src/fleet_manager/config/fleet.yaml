@@ -16,3 +16,4 @@ fleet_manager:
     drain_per_m: 0.4
     idle_drain_per_s: 0.005
     charge_per_s: 1.0
+    park_after_s: 10.0       # idle robots drive home (their charger) after this long; 0 = stay put
