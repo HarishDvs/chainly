@@ -1,0 +1,7 @@
+# The bridge token is NOT here: it comes from the WAREHOUSE_BRIDGE_TOKEN environment variable.
+order_bridge:
+  ros__parameters:
+    use_sim_time: false        # HTTP polling runs on wall time
+    chainly_url: "http://127.0.0.1:8000"   # plain http allowed only for localhost
+    poll_s: 2.0
+    http_timeout_s: 3.0

@@ -44,6 +44,13 @@ ros2 run warehouse_bringup smoke_nav --robots robot1 robot2 robot3 --goals slot:
 ros2 launch warehouse_bringup warehouse.launch.py robots:=3       # sim + fleet_manager
 ros2 run fleet_manager fleet_scenario --tasks pick:ITM001 pick:ITM003 putaway:ITM002
 ros2 topic echo /fleet/state --once
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml    # for the /fleet page (ws://localhost:9090)
+WAREHOUSE_BRIDGE_TOKEN=<same as chainly> ros2 launch order_bridge bridge.launch.py   # chainly <-> fleet
+```
+Frontend logic tests (Windows): `node --test frontend/tests/fleetview.test.mjs frontend/tests/rosbridge.test.mjs`
+Note: WSL2 (NAT) cannot reach a chainly server on Windows localhost; for the bridge, run chainly where
+the bridge can reach it (inside WSL, or enable WSL mirrored networking).
+```
 python3 -m warehouse_sim.generate     # after editing warehouse_sim/config/layout.yaml (run in src/warehouse_sim)
 ```
 Stop a sim: Ctrl-C, then `pkill -f "gz sim"` if Gazebo lingers.

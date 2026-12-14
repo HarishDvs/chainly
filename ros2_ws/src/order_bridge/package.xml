@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>order_bridge</name>
+  <version>0.1.0</version>
+  <description>chainly to ROS bridge: pending chainly tasks become fleet tasks; fleet task events go back to chainly</description>
+  <maintainer email="harish@example.com">Harish</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>warehouse_interfaces</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

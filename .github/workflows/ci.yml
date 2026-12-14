@@ -1,0 +1,50 @@
+# Backend tests, frontend logic tests, and the ROS 2 workspace build + tests (ros:jazzy).
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node --test frontend/tests/fleetview.test.mjs frontend/tests/rosbridge.test.mjs
+
+  ros2:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+        working-directory: ros2_ws
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y --skip-keys "nav2_minimal_tb3_sim"
+          apt-get install -y python3-pytest python3-yaml python3-pil
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select warehouse_interfaces warehouse_sim fleet_manager fleet_monitor order_bridge
+      - name: Test (unit tests only; the Gazebo scenarios run locally)
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon test --packages-select warehouse_sim fleet_manager fleet_monitor order_bridge
+          colcon test-result --verbose
