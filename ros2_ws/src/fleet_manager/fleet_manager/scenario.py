@@ -9,18 +9,20 @@ real (AMCL) positions, that no aisle ever held more than one robot.
 """
 import argparse
 import json
+import os
 import sys
 import time
 
 import rclpy
+from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from warehouse_interfaces.msg import FleetState, Task, TaskEvent
 from warehouse_interfaces.srv import SubmitTask
+from warehouse_sim.layout import load
 
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 EVENTS = QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-AISLES = {"aisle1": (3.5, 2.6, 10.5, 4.0), "aisle2": (3.5, 4.6, 10.5, 6.0), "aisle3": (3.5, 6.6, 10.5, 8.0)}
 
 
 def spec_to_task(i: int, spec: str) -> Task:
@@ -33,12 +35,16 @@ def spec_to_task(i: int, spec: str) -> Task:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tasks", nargs="+", required=True)
-    ap.add_argument("--first-id", type=int, default=900_001)
+    # Fresh ids per run by default: re-using ids would get "already finished" answers and
+    # replayed (transient-local) events from an earlier run, i.e. a fake pass.
+    ap.add_argument("--first-id", type=int, default=900_000 + (int(time.time()) % 100_000) * 10)
     ap.add_argument("--timeout", type=float, default=600.0)
     ap.add_argument("--json", default="")
     args, ros_args = ap.parse_known_args()
     rclpy.init(args=ros_args)
     node = Node("fleet_scenario")
+    layout = load(os.path.join(get_package_share_directory("warehouse_sim"), "config", "layout.yaml"))
+    AISLES = {n: (a.rect.x0, a.rect.y0, a.rect.x1, a.rect.y1) for n, a in layout.aisles.items()}
     events, max_in_aisle, waits = [], {a: 0 for a in AISLES}, set()
 
     def on_event(m: TaskEvent):
@@ -62,7 +68,10 @@ def main() -> None:
         task = spec_to_task(args.first_id + i, spec)
         fut = client.call_async(SubmitTask.Request(task=task))
         rclpy.spin_until_future_complete(node, fut, timeout_sec=10.0)
-        print(f"submit {task.id} {spec}: {fut.result().message}", flush=True)
+        res = fut.result()
+        if res is None or not res.accepted or res.message.startswith("already"):
+            sys.exit(f"submit {task.id} {spec} not accepted as new: {res.message if res else 'no answer'}")
+        print(f"submit {task.id} {spec}: {res.message}", flush=True)
         ids.append(task.id)
 
     def done():

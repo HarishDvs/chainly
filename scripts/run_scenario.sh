@@ -17,8 +17,10 @@ DOWN_FOR=${DOWN_FOR:-120}; TIMEOUT=${TIMEOUT:-2400}
 LOG_DIR=${LOG_DIR:-/tmp/fleet_scenario}; mkdir -p "$LOG_DIR"
 WS="$(cd "$(dirname "$0")/../ros2_ws" && pwd)"
 
+set +u                                           # ROS setup scripts read unset variables
 source /opt/ros/jazzy/setup.bash
 source "$WS/install/setup.bash"
+set -u
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST   # keep DDS discovery off the LAN (mirrored networking)
 
 open_tasks() {
@@ -30,26 +32,26 @@ print(sum(t["status"] not in ("completed", "failed", "cancelled") for t in ts),
 PY
 }
 
+# Everything this script starts runs under setsid, so each has its own session id (= its PID).
+# Cleanup stops exactly those sessions, never processes matched by name.
+SESSIONS=()
+start() { setsid "$@" & SESSIONS+=("$!"); }
 cleanup() {
-  kill -INT -"$BPID" -"$LPID" 2>/dev/null; sleep 8
-  for p in "gz sim" "ros2 launch" component_container parameter_bridge robot_state_publisher \
-           fleet_manager fleet_monitor_node map_server costmap_filter_info lifecycle_manager order_bridge \
-           "topic echo /fleet/alerts"; do
-    [ -n "$p" ] && pkill -9 -u "$USER" -f "$p"     # never with an empty pattern
-  done
+  for sid in "${SESSIONS[@]}"; do pkill -INT -s "$sid" 2>/dev/null; done
+  sleep 10
+  for sid in "${SESSIONS[@]}"; do pkill -9 -s "$sid" 2>/dev/null; done
+  sleep 1
+  for sid in "${SESSIONS[@]}"; do pgrep -s "$sid" >/dev/null && echo "WARNING: session $sid still has processes"; done
 }
 
-setsid ros2 launch warehouse_bringup warehouse.launch.py robots:="$ROBOTS" > "$LOG_DIR/launch.log" 2>&1 &
-LPID=$!
-BPID=$LPID
 trap cleanup EXIT
+start ros2 launch warehouse_bringup warehouse.launch.py robots:="$ROBOTS" > "$LOG_DIR/launch.log" 2>&1
 sleep 75                                         # sim + Nav2 + fleet (fleet starts 20 s after the sim)
-setsid ros2 run order_bridge order_bridge --ros-args \
+start ros2 run order_bridge order_bridge --ros-args \
   --params-file "$WS/install/order_bridge/share/order_bridge/config/bridge.yaml" \
-  -p chainly_url:="$CHAINLY_URL" > "$LOG_DIR/bridge.log" 2>&1 &
-BPID=$!
-timeout "$TIMEOUT" ros2 topic echo /fleet/alerts warehouse_interfaces/msg/Alert \
-  --qos-durability transient_local --qos-reliability reliable > "$LOG_DIR/alerts.txt" 2>&1 &
+  -p chainly_url:="$CHAINLY_URL" > "$LOG_DIR/bridge.log" 2>&1
+start timeout "$TIMEOUT" ros2 topic echo /fleet/alerts warehouse_interfaces/msg/Alert \
+  --qos-durability transient_local --qos-reliability reliable > "$LOG_DIR/alerts.txt" 2>&1
 T0=$(date +%s); KILLED=0; RESTARTED=0
 echo "start $(date -u +%FT%TZ)"
 while :; do
@@ -57,13 +59,16 @@ while :; do
   read -r OPEN STATES < <(open_tasks)
   echo "[${NOW}s] open=$OPEN $STATES"
   if [ -n "$KILL_ROBOT" ] && [ $KILLED -eq 0 ] && [ $NOW -ge "$KILL_AT" ]; then
-    pgrep -f "parameter_bridge.*__ns:=/$KILL_ROBOT" | xargs -r kill -9
+    pkill -9 -s "${SESSIONS[0]}" -f "parameter_bridge.*__ns:=/$KILL_ROBOT"   # only inside our launch
+    # Gazebo's diff-drive keeps the last velocity forever, so a robot cut off from ROS would drive
+    # on blind. A real robot's comms watchdog stops it: emulate that with a zero command in Gazebo.
+    for _ in 1 2 3; do gz topic -t "/$KILL_ROBOT/cmd_vel" -m gz.msgs.Twist -p 'linear: {x: 0}' ; sleep 0.3; done
     KILLED=1; echo "KILL $KILL_ROBOT bridge at ${NOW}s ($(date -u +%T))"
   fi
   if [ $KILLED -eq 1 ] && [ $RESTARTED -eq 0 ] && [ $NOW -ge $(( KILL_AT + DOWN_FOR )) ]; then
-    setsid ros2 run ros_gz_bridge parameter_bridge --ros-args -r __ns:=/"$KILL_ROBOT" -r __node:=gz_bridge \
+    start ros2 run ros_gz_bridge parameter_bridge --ros-args -r __ns:=/"$KILL_ROBOT" -r __node:=gz_bridge \
       -p "config_file:=$WS/install/warehouse_bringup/share/warehouse_bringup/config/robot_bridge.yaml" \
-      -p expand_gz_topic_names:=true -p use_sim_time:=true > "$LOG_DIR/restart_bridge.log" 2>&1 &
+      -p expand_gz_topic_names:=true -p use_sim_time:=true > "$LOG_DIR/restart_bridge.log" 2>&1
     RESTARTED=1; echo "RESTART $KILL_ROBOT bridge at ${NOW}s ($(date -u +%T))"
   fi
   [ "$OPEN" = "0" ] && { echo "all tasks finished at ${NOW}s"; break; }

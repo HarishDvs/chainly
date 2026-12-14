@@ -352,3 +352,64 @@ def test_nav_failure_inside_aisle_keeps_it_then_evacuates_after_cooldown(layout)
     assert f"aisle3={victim}" not in core.snapshot()["reservations"]
     sim.run(120)
     assert sim.statuses(1)[-1][0] == "completed"
+
+
+def _until_step(sim, core, prefix):
+    _run_until(sim, lambda: any(r["step"].startswith(prefix) for r in core.snapshot()["robots"]))
+    return next(r["name"] for r in core.snapshot()["robots"] if r["step"].startswith(prefix))
+
+
+def test_cancel_inside_aisle_keeps_it_then_evacuates(layout):
+    """Review #1: an operator cancel must not free an aisle the robot is still standing in."""
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    robot = _until_step(sim, core, "DWELL")
+    assert core.cancel(1) == (True, "cancelled")
+    assert f"aisle3={robot}" in core.snapshot()["reservations"]
+    t_cancel = sim.t
+    sim.run(5)
+    first = next(c for t, c in sim.commands if t > t_cancel and isinstance(c, Navigate))
+    assert first.robot == robot and "exit" in first.label
+    sim.run(30)
+    assert core.snapshot()["reservations"] == []
+
+
+def test_down_after_reaching_entry_keeps_aisle_even_if_pose_lags(layout):
+    """Review #3: AMCL publishes only every 0.25 m, so the last pose can still read 'outside'
+    after the robot crossed into the aisle. Reaching the entry commits the robot to the aisle."""
+    core = _core(layout)
+    sim = FakeSim(core, layout, travel_s=6.0)              # FakeSim only updates pose on arrival
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    robot = _until_step(sim, core, "NAV to slot:ITM010")      # entry reached, driving to the slot
+    assert not layout.aisles["aisle3"].rect.contains(*_xy(core, robot))
+    sim.apply(core.robot_down(robot, "no odometry"))
+    assert f"aisle3={robot}" in core.snapshot()["reservations"]
+
+
+def _xy(core, robot):
+    r = _robot(core.snapshot(), robot)
+    return r["x"], r["y"]
+
+
+def test_manual_pose_goal_inside_an_aisle_is_refused(layout):
+    """Review #2: a click-to-go goal has no aisle reservation, so it may not end inside one."""
+    from fleet_manager.core.model import Pose
+    core = _core(layout)
+    FakeSim(core, layout)
+    ok, msg = core.send_goal("robot1", pose=Pose(7.0, 7.3, 0.0))       # middle of aisle3
+    assert not ok and "aisle3" in msg
+    assert core.send_goal("robot1", pose=Pose(1.0, 1.0, 0.0))[0]       # open floor is fine
+
+
+def test_manual_goal_refused_while_robot_still_holds_an_aisle(layout):
+    """Review #8: before evacuation starts, a manual goal into another aisle would hit
+    try_acquire's ValueError inside the node's timer and kill fleet_manager."""
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    robot = _until_step(sim, core, "DWELL")
+    sim.apply(core.robot_down(robot, "no odometry"))
+    core.robot_up(robot)                                   # IDLE, still holds aisle3, no tick yet
+    ok, msg = core.send_goal(robot, location="slot:ITM001")
+    assert not ok and "aisle3" in msg

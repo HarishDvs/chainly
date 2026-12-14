@@ -7,9 +7,12 @@ classic "synchronous call inside a callback deadlocks the executor" cannot happe
 """
 import math
 import os
+import time
 from functools import partial
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
+from rclpy.signals import SignalHandlerOptions
 from action_msgs.msg import GoalStatus
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
@@ -206,14 +209,29 @@ class FleetManagerNode(Node):
             self.battery_pub[r["name"]].publish(batt)
 
 
+    def stop_all_robots(self) -> None:
+        """On shutdown: cancel every Nav2 goal and send zero velocity, so robots don't keep
+        driving to their last goal with nothing checking aisles, e-stop or pause."""
+        futures = [handle.cancel_goal_async() for _, handle in self.goal_handles.values()]
+        for pub in self.cmd_vel.values():
+            pub.publish(Twist())
+        deadline = time.monotonic() + 2.0
+        while futures and not all(f.done() for f in futures) and time.monotonic() < deadline:
+            rclpy.spin_once(self, timeout_sec=0.1)
+
+
 def main() -> None:
-    rclpy.init()
+    # We handle SIGINT ourselves: rclpy's default handler shuts the context down before
+    # `finally` runs, and then the robots could not be stopped.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = FleetManagerNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        if rclpy.ok():
+            node.stop_all_robots()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

@@ -40,12 +40,11 @@ class OrderBridgeNode(Node):
         self.get_logger().info(f"order bridge up: polling {url} every {poll_s}s")
 
     def _cycle(self) -> None:
-        if not self.submit_client.service_is_ready():
-            return                                   # fleet not up: leave chainly's tasks pending
-        n = self.bridge.poll()
-        if n:
-            self.get_logger().info(f"{n} new task(s) from chainly")
-        self.bridge.flush()
+        if self.submit_client.service_is_ready():    # fleet not up: leave chainly's tasks pending
+            n = self.bridge.poll()                   # (also sends waiting / timed-out submits)
+            if n:
+                self.get_logger().info(f"{n} new task(s) from chainly")
+        self.bridge.flush()                          # events already received go out regardless
 
     def _submit(self, task: dict) -> None:
         req = SubmitTask.Request(task=Task(

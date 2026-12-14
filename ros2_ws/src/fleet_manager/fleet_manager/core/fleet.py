@@ -61,7 +61,8 @@ class FleetCore:
             if rt.task and rt.task.id == task_id:
                 task = rt.task
                 self._stop_nav(rt)
-                self.reservations.release(rt.name)
+                if not self._inside_held_aisle(rt):     # still in it: keep it, tick() evacuates
+                    self.reservations.release(rt.name)
                 rt.clear_task()
                 rt.mode, rt.charger = "IDLE", None
                 self._event(task, "cancelled", rt.name, "cancelled by operator")
@@ -74,11 +75,17 @@ class FleetCore:
             return False, f"unknown robot {robot!r}"
         if rt.mode != "IDLE" or self._halted(rt):
             return False, f"{robot} is not idle"
+        held = self.reservations.held_by(robot)
+        if held:                                    # must drive out of it first (tick() does that)
+            return False, f"{robot} is still leaving {held}"
         if location:
             if location not in self.layout.locations:
                 return False, f"unknown location {location!r}"
             steps = steps_to(location, (rt.pose.x, rt.pose.y), self.layout, 0.0, "")
         elif pose is not None:
+            aisle = next((n for n, a in self.layout.aisles.items() if a.rect.contains(pose.x, pose.y)), None)
+            if aisle:                               # a free-pose goal has no reservation
+                return False, f"pose is inside {aisle}: send a slot location instead"
             steps = steps_to_pose(pose)
         else:
             return False, "give a location or a pose"
@@ -226,8 +233,16 @@ class FleetCore:
         self._fail_task(rt, detail, new_mode="FAULT")
 
     def _inside_held_aisle(self, rt: RobotRuntime) -> bool:
+        """Is the robot (possibly) inside the aisle it holds? The pose alone isn't enough: AMCL
+        publishes only every ~0.25 m, so once the NAV to the aisle entry is done the robot counts
+        as inside until it releases the aisle."""
         held = self.reservations.held_by(rt.name)
-        return held is not None and self.layout.aisles[held].rect.contains(rt.pose.x, rt.pose.y)
+        if held is None:
+            return False
+        if self.layout.aisles[held].rect.contains(rt.pose.x, rt.pose.y):
+            return True
+        return any(s.kind == "NAV" and s.label.startswith(f"{held} ") and s.label.endswith(" entry")
+                   for s in rt.steps[:rt.idx])
 
     def _fail_task(self, rt: RobotRuntime, detail: str, new_mode: str) -> None:
         self._stop_nav(rt)
