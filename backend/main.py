@@ -5,6 +5,7 @@ Serves static HTML files so everything runs from a single EB deployment.
 import csv as csv_module
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,9 +19,21 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from .graph import logistics_graph
+from .store.db import connect, init_db
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    conn = connect()
+    try:
+        init_db(conn)   # creates the SQLite schema and seeds items on first run
+    finally:
+        conn.close()
+    yield
+
 
 # ── App setup ──────────────────────────────────────────────────────────────
-app = FastAPI(title="Logistics Intelligence Platform API", version="1.0.0")
+app = FastAPI(title="Logistics Intelligence Platform API", version="1.0.0", lifespan=lifespan)
 
 # Serve the HTML pages as static files
 ROOT = Path(__file__).parent.parent
