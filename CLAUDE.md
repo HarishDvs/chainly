@@ -1,0 +1,67 @@
+# chainly: supply-chain agents + ROS 2 warehouse fleet
+
+chainly is a FastAPI + LangGraph supply-chain app (inventory risk → forecast → purchase orders),
+being extended into warehouse execution: approved POs and dispatch orders become tasks for
+simulated robots (ROS 2 Jazzy, Gazebo, Nav2, 3× TurtleBot3).
+
+- Design (binding): `docs/superpowers/specs/2026-12-14-warehouse-fleet-design.md`
+- Milestone plans: `docs/superpowers/plans/`
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `backend/main.py` | FastAPI app, agent endpoints |
+| `backend/agents/`, `graph.py`, `state.py` | LangGraph pipeline (Groq LLM) |
+| `backend/store/` | SQLite (stdlib sqlite3): items, POs, tasks, task events, stock moves |
+| `backend/routes/` | routers: pages, PO decisions, `/api/warehouse/*`, write guards |
+| `frontend/` | static pages; `fleet.html` is the robot control page (rosbridge) |
+| `ros2_ws/src/` | ROS 2 packages: `warehouse_interfaces`, `warehouse_sim`, `warehouse_bringup`, `fleet_manager` (rclpy), `fleet_monitor` (rclcpp), `order_bridge` (rclpy) |
+| `tests/` | pytest for the web app and the hook helpers |
+| `.claude/` | hooks (colcon build after ROS edits, tests on Stop), `ros-reviewer` subagent |
+
+## Running things
+
+Web app (Windows, from the repo root):
+```
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m uvicorn backend.main:app --reload       # http://127.0.0.1:8000
+```
+Env: `CHAINLY_DB_PATH` (default `backend/data/chainly.db`), `WAREHOUSE_MODE=local` (enables
+task/stock writes), `WAREHOUSE_BRIDGE_TOKEN` (shared with `order_bridge`), `GROQ_API_KEY`.
+
+ROS (inside WSL Ubuntu, from Windows prefix with `wsl.exe -d Ubuntu -- bash -lc "..."`):
+```
+source /opt/ros/jazzy/setup.bash
+cd "/mnt/c/Users/Haris/Coding/ALL projects/chainly/ros2_ws"
+colcon build --symlink-install && source install/setup.bash
+colcon test --packages-select <pkg> && colcon test-result --verbose
+```
+Launch commands are added here as each milestone lands.
+
+## Rules
+
+- No ROS imports in `backend/`; `requirements.txt` stays ROS-free (the EB deploy must keep working).
+- SQL: `?` placeholders only, never string-built values.
+- Secrets only from env vars. Writes that move stock or create tasks need `WAREHOUSE_MODE=local`;
+  bridge writes need `X-Bridge-Token`.
+- Functions/components under 250 lines; files that grow past that get split.
+- Test-first. A task isn't done until its tests ran green (the Stop hook enforces this).
+- Don't push or open PRs without asking Harish. Local commits per task are fine.
+- Claude can't `sudo` in WSL: new apt packages go in `scripts/install_ros_deps.sh` and Harish runs it.
+
+## ROS conventions
+
+- Explainable over clever: every line should be easy to explain and defend.
+- Each robot lives in its own namespace: `/robot1`, `/robot2`, `/robot3`. Fleet-wide topics are under `/fleet/`.
+- Decision logic lives in plain, ROS-free modules (Python classes / C++ classes) with unit tests;
+  nodes are thin wrappers that wire topics, services and timers to that logic.
+- Every publisher/subscription states its QoS explicitly. Latched state (fleet state, alerts,
+  maps) uses transient-local durability.
+- Parameters come from YAML in the package's `config/`, never hardcoded tunables.
+- Never block inside a callback. No synchronous service/action call from a callback on a
+  single-threaded executor (the classic deadlock); use async futures or a reentrant callback group
+  on a multi-threaded executor, and say which in a comment.
+- Anything simulated (battery, loading) is labelled simulated in code, UI and docs.
+- After each milestone: update the project notes in `docs/private/` (not in git) Part 3 with what was built, why,
+  the trade-offs and likely questions. Only claims that match code; only measured numbers.
