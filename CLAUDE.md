@@ -48,8 +48,12 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml    # for the /fleet 
 WAREHOUSE_BRIDGE_TOKEN=<same as chainly> ros2 launch order_bridge bridge.launch.py   # chainly <-> fleet
 ```
 Frontend logic tests (Windows): `node --test frontend/tests/fleetview.test.mjs frontend/tests/rosbridge.test.mjs`
-Note: WSL2 (NAT) cannot reach a chainly server on Windows localhost; for the bridge, run chainly where
-the bridge can reach it (inside WSL, or enable WSL mirrored networking).
+Sim smoke test (on demand, ~3 min): `launch_test src/warehouse_bringup/test/launch_smoke.py`
+Measured scenario (chainly + bridge + robots + a robot failure): see the `run-scenario` skill
+(`scripts/seed_scenario.py`, `scripts/run_scenario.sh`, `python -m backend.store.metrics <db>`).
+Networking: this machine's WSL uses mirrored networking (`%UserProfile%\.wslconfig`), so the bridge in
+WSL reaches chainly on Windows at `http://127.0.0.1:8000`. In WSL shells set
+`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` so DDS discovery stays off the LAN.
 ```
 python3 -m warehouse_sim.generate     # after editing warehouse_sim/config/layout.yaml (run in src/warehouse_sim)
 ```
