@@ -32,8 +32,29 @@ def test_steps_from_east_side_use_east_entry(layout):
 
 
 def test_steps_to_open_floor_location(layout):
-    steps = steps_to("packing", (0.0, 0.0), layout, dwell_s=3.0, label="unload")
-    assert _kinds(steps) == ["NAV", "DWELL"]
+    assert _kinds(steps_to("charger2", (5, 5), layout, dwell_s=3.0, label="")) == ["NAV", "DWELL"]
+
+
+def test_station_is_reserved_and_left_by_its_exit_point(layout):
+    """Measured: three robots sent to packing at once collided; odometry drifted up to 2.3 m and
+    AMCL lost a robot by 6.3 m. A station is now a one-robot zone, and a robot drives clear of
+    it before releasing it, so finished robots never sit on a station."""
+    steps = steps_to("packing", (11.7, 3.3), layout, dwell_s=3.0, label="unload")
+    assert _kinds(steps) == ["ACQUIRE", "NAV", "DWELL", "NAV", "RELEASE"]
+    assert steps[0].aisle == "packing" and steps[4].aisle == "packing"
+    ex = layout.stations["packing"]
+    assert (steps[3].pose.x, steps[3].pose.y) == ex and steps[3].label == "packing exit"
+
+
+def test_task_never_holds_two_zones(layout):
+    """At most one zone (aisle or station) at a time: no hold-and-wait, so no deadlock."""
+    for task in (TaskSpec(1, "putaway", "ITM002", 1, "dock", "slot:ITM002"),
+                 TaskSpec(2, "pick", "ITM010", 1, "slot:ITM010", "packing")):
+        held = 0
+        for st in task_steps(task, (0.8, 9.2), layout, dwell_s=3.0):
+            held += {"ACQUIRE": 1, "RELEASE": -1}.get(st.kind, 0)
+            assert held <= 1
+        assert held == 0
 
 
 def test_steps_without_dwell(layout):
@@ -43,8 +64,9 @@ def test_steps_without_dwell(layout):
 def test_task_steps_putaway(layout):
     task = TaskSpec(7, "putaway", "ITM002", 120, "dock", "slot:ITM002")
     steps = task_steps(task, (0.8, 9.2), layout, dwell_s=3.0)
-    assert _kinds(steps) == ["NAV", "DWELL", "ACQUIRE", "NAV", "NAV", "DWELL", "NAV", "RELEASE"]
-    assert steps[1].label == "load" and steps[5].label == "unload"
+    assert _kinds(steps) == ["ACQUIRE", "NAV", "DWELL", "NAV", "RELEASE",            # dock (station)
+                             "ACQUIRE", "NAV", "NAV", "DWELL", "NAV", "RELEASE"]     # aisle slot
+    assert steps[2].label == "load" and steps[8].label == "unload"
 
 
 def test_unknown_location_raises(layout):

@@ -46,3 +46,20 @@ def test_aisle_of():
 
 def test_obstacles_are_walls_plus_shelves():
     assert len(load(LAYOUT).obstacles()) == 4 + 4
+
+
+def test_stations_have_exit_points_clear_of_obstacles():
+    layout = load(LAYOUT)
+    assert set(layout.stations) == {"dock", "packing"}
+    for name, (x, y) in layout.stations.items():
+        assert all(ob.distance(x, y) >= 0.3 for ob in layout.obstacles()), name
+
+
+def test_station_exit_too_close_to_a_shelf_raises():
+    import copy
+    import yaml
+    raw = yaml.safe_load(LAYOUT.read_text())
+    raw = copy.deepcopy(raw)
+    raw["stations"]["packing"] = [7.0, 2.3]            # inside shelf A's clearance
+    with pytest.raises(LayoutError):
+        parse(raw).validate()

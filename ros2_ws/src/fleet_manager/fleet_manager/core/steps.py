@@ -7,6 +7,12 @@ it is instead of crowding the mouth the holder must drive out of (a live run sho
 two robots jamming the entry and both goals timing out). The robot leaves by the same
 entry to an exit point EXIT_CLEARANCE beyond it, so it is clear of the mouth before the
 aisle is released. A robot never parks inside an aisle.
+
+Shared stations (dock, packing) are one-robot zones too: reserved before the approach, left
+via the station's exit point, then released. Measured: three robots sent to packing at once
+collided, their odometry drifted up to 2.3 m and AMCL lost one by 6.3 m. A robot holds at
+most one zone (aisle or station) at a time, so there is no hold-and-wait and no deadlock.
+(Step.aisle names the zone, aisle or station.)
 """
 import math
 
@@ -31,6 +37,16 @@ def steps_to(location_id: str, from_xy: tuple[float, float], layout: Layout,
     target = location_pose(location_id, layout)
     aisle_name = layout.aisle_of(location_id)
     dwell = [Step("DWELL", seconds=dwell_s, label=label)] if dwell_s > 0 else []
+    if location_id in layout.stations:
+        ex = layout.stations[location_id]
+        out = math.atan2(ex[1] - target.y, ex[0] - target.x)
+        return [
+            Step("ACQUIRE", aisle=location_id),
+            Step("NAV", pose=target, label=location_id),
+            *dwell,
+            Step("NAV", pose=Pose(ex[0], ex[1], out), label=f"{location_id} exit"),
+            Step("RELEASE", aisle=location_id),
+        ]
     if aisle_name is None:
         return [Step("NAV", pose=target, label=location_id), *dwell]
 
@@ -58,7 +74,12 @@ def task_steps(task: TaskSpec, start_xy: tuple[float, float], layout: Layout, dw
 
 
 def exit_steps(aisle_name: str, from_xy: tuple[float, float], layout: Layout) -> list[Step]:
-    """Leave an aisle by its nearer entry to the exit point, then release it."""
+    """Leave a held zone: a station via its exit point, an aisle by its nearer entry. Then release."""
+    if aisle_name in layout.stations:
+        ex = layout.stations[aisle_name]
+        out = math.atan2(ex[1] - from_xy[1], ex[0] - from_xy[0])
+        return [Step("NAV", pose=Pose(ex[0], ex[1], out), label=f"{aisle_name} exit"),
+                Step("RELEASE", aisle=aisle_name)]
     aisle = layout.aisles[aisle_name]
     side, entry = min((("west", aisle.west), ("east", aisle.east)), key=lambda s: _dist(from_xy, s[1]))
     outward = -1.0 if side == "west" else 1.0

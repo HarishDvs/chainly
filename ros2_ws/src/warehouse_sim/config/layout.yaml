@@ -27,6 +27,12 @@ locations:
   charger2: [1.8, 9.2, -1.5708]
   charger3: [2.8, 9.2, -1.5708]
 
+# Shared stations are one-robot zones (like aisles): reserved before approach, and left via this
+# exit point before release, so robots never crowd or park on them. [x, y] of the exit point.
+stations:
+  dock: [1.2, 2.6]
+  packing: [13.0, 2.2]
+
 # Item slots: 4 per aisle on the aisle centreline, facing the upper shelf.
 slot_x: [4.5, 6.0, 7.5, 9.0]
 slot_yaw: 1.5708

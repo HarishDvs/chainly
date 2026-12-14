@@ -260,6 +260,8 @@ class FleetCore:
         held = self.reservations.held_by(rt.name)
         if held is None:
             return False
+        if held in self.layout.stations:            # on the station once the NAV to it is done
+            return any(s.kind == "NAV" and s.label == held for s in rt.steps[:rt.idx])
         if self.layout.aisles[held].rect.contains(rt.pose.x, rt.pose.y):
             return True
         return any(s.kind == "NAV" and s.label.startswith(f"{held} ") and s.label.endswith(" entry")

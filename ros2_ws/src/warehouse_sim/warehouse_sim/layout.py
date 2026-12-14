@@ -58,6 +58,7 @@ class Layout:
     aisles: dict[str, Aisle]
     locations: dict[str, Pose2D]
     markings: dict[str, tuple]
+    stations: dict[str, tuple[float, float]]    # station location id -> exit point
 
     def walls(self) -> list[Rect]:
         t, w, h = self.wall_thickness, self.width, self.height
@@ -85,6 +86,10 @@ class Layout:
         for name, aisle in self.aisles.items():
             points[f"{name}.west"] = aisle.west
             points[f"{name}.east"] = aisle.east
+        for name, exit_xy in self.stations.items():
+            if name not in self.locations:
+                raise LayoutError(f"station {name} is not a location")
+            points[f"{name}.exit"] = exit_xy
         for key, (x, y) in points.items():
             if not (0.0 < x < self.width and 0.0 < y < self.height):
                 raise LayoutError(f"{key} at ({x}, {y}) is outside the floor")
@@ -116,6 +121,7 @@ def parse(raw: dict) -> Layout:
         aisles=aisles,
         locations=locations,
         markings={k: tuple(v) for k, v in raw.get("markings", {}).items()},
+        stations={k: (float(v[0]), float(v[1])) for k, v in raw.get("stations", {}).items()},
     )
 
 

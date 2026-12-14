@@ -433,8 +433,7 @@ def test_idle_robot_drives_home_instead_of_staying_at_the_station(layout):
     core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
     _run_until(sim, lambda: sim.statuses(1) and sim.statuses(1)[-1][0] == "completed")
     robot = sim.statuses(1)[-1][1]
-    pk = layout.locations["packing"]
-    assert _xy(core, robot) == (pk.x, pk.y)
+    assert _xy(core, robot) == layout.stations["packing"]      # finished at the station's exit point
     sim.run(20)
     assert _xy(core, robot) == _home(layout, robot)
     assert _robot(core.snapshot(), robot)["state"] == "IDLE"
@@ -471,3 +470,35 @@ def test_failed_park_leaves_robot_idle_and_is_not_retried(layout):
     navs = [c for _, c in sim.commands if isinstance(c, Navigate) and c.robot == "robot1"]
     assert len(navs) == 2                                  # first try + one retry, then it gives up
     assert _robot(core.snapshot(), "robot1")["state"] == "IDLE"
+
+
+def test_two_robots_never_hold_the_packing_station_together(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM001", 1, "slot:ITM001", "packing"))
+    core.submit(TaskSpec(2, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    sim.run(200)
+    assert [s for s, _ in sim.statuses(1)][-1] == "completed"
+    assert [s for s, _ in sim.statuses(2)][-1] == "completed"
+    for _, snap in sim.snapshots:
+        assert sum(1 for r in snap["robots"] if r["aisle_held"] == "packing") <= 1
+    pk = layout.locations["packing"]
+    for r in core.snapshot()["robots"]:                    # nobody left parked on the station
+        assert (r["x"], r["y"]) != (pk.x, pk.y)
+    assert core.snapshot()["reservations"] == []
+
+
+def test_robot_down_on_a_station_keeps_it_then_drives_out(layout):
+    core = _core(layout)
+    sim = FakeSim(core, layout)
+    core.submit(TaskSpec(1, "pick", "ITM010", 1, "slot:ITM010", "packing"))
+    robot = _until_step(sim, core, "DWELL unload")
+    sim.apply(core.robot_down(robot, "no odometry"))
+    assert f"packing={robot}" in core.snapshot()["reservations"]
+    core.robot_up(robot)
+    t_up = sim.t
+    sim.run(5)
+    first = next(c for t, c in sim.commands if t > t_up and isinstance(c, Navigate) and c.robot == robot)
+    assert first.label == "packing exit"
+    sim.run(30)
+    assert core.snapshot()["reservations"] == []
