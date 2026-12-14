@@ -20,3 +20,10 @@ Ui_context.md
 
 # Node (if any)
 node_modules/
+
+# Not part of the web app deploy
+tests/
+ros2_ws/
+.claude/
+docs/
+.superpowers/

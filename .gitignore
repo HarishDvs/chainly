@@ -14,7 +14,8 @@ venv/
 *.msi
 *.zip
 *.pptx
-.claude/
+.claude/settings.local.json
+.superpowers/
 
 # Keep access keys out
 deploy/lip-deploy_accessKeys.csv

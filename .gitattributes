@@ -1,0 +1,3 @@
+# ROS files are built and run inside WSL (Linux): keep LF line endings
+ros2_ws/** text=auto eol=lf
+*.sh text eol=lf
