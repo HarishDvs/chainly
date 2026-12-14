@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>chainly · Fleet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0c0b09; --bg2:#111009; --card:#1c1a13; --card2:#222018; --amber:#d4821a; --amber2:#f0a030;
+    --sage2:#7aa86e; --red:#e05252; --border:rgba(212,130,26,0.14); --border2:rgba(212,130,26,0.28);
+    --text:#ede8df; --muted:#8a7e6e; --dim:#4a4235;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:Inter,sans-serif; font-size:14px; }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; border-bottom:1px solid var(--border); background:var(--bg2); }
+  header h1 { font-family:Syne,sans-serif; font-size:20px; } header h1 span { color:var(--amber2); }
+  header a { color:var(--muted); text-decoration:none; font-size:13px; } header a:hover { color:var(--amber2); }
+  .spacer { flex:1; }
+  .badge { font-family:'IBM Plex Mono',monospace; font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--border2); }
+  .badge.online { color:var(--sage2); border-color:var(--sage2); } .badge.offline { color:var(--muted); }
+  #estop { font-family:Syne,sans-serif; font-weight:800; letter-spacing:1px; padding:10px 22px; border-radius:8px; border:2px solid var(--red);
+           background:transparent; color:var(--red); cursor:pointer; }
+  #estop.engaged { background:var(--red); color:#fff; }
+  #estop:disabled { opacity:.4; cursor:not-allowed; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; padding:16px 24px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .card h2 { font-family:Syne,sans-serif; font-size:14px; letter-spacing:.5px; color:var(--amber2); margin-bottom:10px; display:flex; gap:8px; align-items:center; }
+  .card h2 small { color:var(--muted); font-family:Inter; font-weight:400; font-size:12px; }
+  .col { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  canvas { width:100%; height:auto; display:block; border-radius:6px; background:#15130e; cursor:crosshair; }
+  .hint { color:var(--muted); font-size:12px; margin-top:8px; }
+  .robot { border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:8px; background:var(--card2); }
+  .robot .top { display:flex; align-items:center; gap:8px; }
+  .robot .name { font-family:'IBM Plex Mono',monospace; font-weight:700; cursor:pointer; }
+  .robot.selected { border-color:var(--amber2); }
+  .chip { font-family:'IBM Plex Mono',monospace; font-size:11px; padding:2px 8px; border-radius:10px; color:#111; font-weight:700; }
+  .robot .what { color:var(--muted); font-size:12px; margin:6px 0; min-height:16px; }
+  .bar { height:6px; background:var(--dim); border-radius:3px; overflow:hidden; } .bar div { height:100%; }
+  .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:4px; font-family:'IBM Plex Mono',monospace; }
+  button.small { font-size:12px; padding:3px 10px; border-radius:6px; border:1px solid var(--border2); background:transparent; color:var(--text); cursor:pointer; }
+  button.small:hover { border-color:var(--amber2); } button.small:disabled { opacity:.4; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; font-size:12px; } th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:500; } td.num { font-family:'IBM Plex Mono',monospace; text-align:right; }
+  .alerts { max-height:180px; overflow:auto; font-family:'IBM Plex Mono',monospace; font-size:12px; }
+  .alerts div { padding:3px 0; border-bottom:1px solid var(--border); } .ERROR { color:var(--red); } .WARN { color:var(--amber2); } .INFO { color:var(--sage2); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  select, input { background:var(--card2); color:var(--text); border:1px solid var(--border2); border-radius:6px; padding:5px 8px; font-size:12px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--card2); border:1px solid var(--border2);
+           padding:10px 16px; border-radius:8px; display:none; max-width:80%; }
+  .offline-note { color:var(--muted); font-size:12px; padding:8px; border:1px dashed var(--border2); border-radius:6px; margin-bottom:8px; }
+  .sim { color:var(--muted); font-size:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>chainly <span>· fleet</span></h1>
+  <a href="/">home</a><a href="/agent1">agent 1</a><a href="/agent3">agent 3 (approve POs)</a>
+  <div class="spacer"></div>
+  <span id="link" class="badge offline">robots offline</span>
+  <button id="estop" disabled title="Software stop: cancels goals and sends zero velocity. Not a safety-rated e-stop.">E-STOP</button>
+</header>
+<main>
+  <div class="col">
+    <div class="card">
+      <h2>Warehouse <small id="mapnote">select a robot, then click the map to send it there</small></h2>
+      <canvas id="map" width="980" height="700"></canvas>
+      <div class="hint">Shaded aisles are one robot wide; an outlined aisle is reserved by that robot. Battery is simulated.</div>
+    </div>
+    <div class="card">
+      <h2>Task queue <small>fleet manager</small></h2>
+      <table><thead><tr><th>id</th><th>kind</th><th>item</th><th>from → to</th><th>status</th><th>robot</th><th></th></tr></thead>
+        <tbody id="queue"></tbody></table>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card"><h2>Robots</h2><div id="offline" class="offline-note">Robots offline. Start the simulation and rosbridge
+      (<code>ros2 launch rosbridge_server rosbridge_websocket_launch.xml</code>). chainly panels below still work.</div><div id="robots"></div></div>
+    <div class="card"><h2>Alerts <small>fleet_monitor</small></h2><div id="alerts" class="alerts"></div></div>
+    <div class="card">
+      <h2>chainly <small>orders &amp; stock</small></h2>
+      <div class="row" style="margin-bottom:10px">
+        <button class="small" id="demo">Load demo POs</button>
+        <select id="item"></select><input id="qty" type="number" min="1" value="5" style="width:70px">
+        <button class="small" id="dispatch">Dispatch order</button>
+      </div>
+      <table><thead><tr><th>item</th><th class="num">stock</th><th class="num">avail</th></tr></thead><tbody id="stock"></tbody></table>
+      <h2 style="margin-top:12px">chainly tasks</h2>
+      <table><thead><tr><th>id</th><th>kind</th><th>item</th><th>status</th><th>robot</th></tr></thead><tbody id="ctasks"></tbody></table>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+<script type="module">
+import { RosLink } from "/static/js/rosbridge.js";
+import { makeView, batteryLevel, stateStyle, reservedAisles, robotSummary } from "/static/js/fleetview.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const BATTERY_COLORS = { ok: "#7aa86e", low: "#f0a030", critical: "#e05252", unknown: "#4a4235" };
+const ROBOT_COLORS = ["#f0a030", "#5fa8d3", "#c77dff", "#7aa86e"];
+const S = { layout: null, fleet: null, health: {}, selected: null };
+
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+// ---------- ROS (rosbridge) ----------
+const ros = new RosLink(`ws://${location.hostname || "localhost"}:9090`);
+ros.onStatus((s) => {
+  $("link").textContent = s === "online" ? "robots online" : "robots offline";
+  $("link").className = `badge ${s}`;
+  $("offline").style.display = s === "online" ? "none" : "block";
+  $("estop").disabled = s !== "online";
+  if (s !== "online") { S.fleet = null; render(); }
+});
+ros.subscribe("/fleet/state", "warehouse_interfaces/msg/FleetState", (m) => { S.fleet = m; render(); });
+ros.subscribe("/fleet/health", "warehouse_interfaces/msg/RobotHealth", (m) => { S.health[m.robot] = m; });
+ros.subscribe("/fleet/alerts", "warehouse_interfaces/msg/Alert", addAlert);
+ros.connect();
+
+async function call(service, type, args) {
+  try {
+    const r = await ros.callService(service, type, args);
+    toast(r.message || (r.ok ? "ok" : "refused"));
+    return r;
+  } catch (e) { toast(e.message); return null; }
+}
+
+$("estop").onclick = () => {
+  const engage = !(S.fleet && S.fleet.estop);
+  call("/fleet/set_estop", "warehouse_interfaces/srv/SetEStop", { engaged: engage });
+};
+
+function addAlert(a) {
+  const div = document.createElement("div");
+  div.className = a.severity;
+  div.textContent = `${new Date().toLocaleTimeString()}  ${a.robot} ${a.kind}: ${a.message}`;
+  $("alerts").prepend(div);
+  while ($("alerts").children.length > 50) $("alerts").lastChild.remove();
+}
+
+// ---------- rendering ----------
+function render() {
+  drawMap();
+  renderRobots();
+  renderQueue();
+  const engaged = !!(S.fleet && S.fleet.estop);
+  $("estop").classList.toggle("engaged", engaged);
+  $("estop").textContent = engaged ? "RELEASE E-STOP" : "E-STOP";
+}
+
+function robotColor(name) { return ROBOT_COLORS[(parseInt(name.replace(/\D/g, ""), 10) - 1) % ROBOT_COLORS.length] || "#ede8df"; }
+
+function drawMap() {
+  const c = $("map"), g = c.getContext("2d"), L = S.layout;
+  g.clearRect(0, 0, c.width, c.height);
+  if (!L) return;
+  const v = makeView(L.floor, c.width, c.height, 16);
+  const rect = ([x0, y0, x1, y1]) => { const a = v.toCanvas(x0, y1), b = v.toCanvas(x1, y0); return [a.x, a.y, b.x - a.x, b.y - a.y]; };
+  g.fillStyle = "#1a1812"; g.fillRect(...rect([0, 0, L.floor.width, L.floor.height]));
+  for (const [, m] of Object.entries(L.markings || {})) {
+    g.fillStyle = `rgba(${m[4] * 255},${m[5] * 255},${m[6] * 255},0.25)`; g.fillRect(...rect(m.slice(0, 4)));
+  }
+  const held = S.fleet ? reservedAisles(S.fleet.reservations) : {};
+  for (const [name, a] of Object.entries(L.aisles)) {
+    g.fillStyle = "rgba(212,130,26,0.07)"; g.fillRect(...rect(a.rect));
+    if (held[name]) { g.strokeStyle = robotColor(held[name]); g.lineWidth = 3; g.strokeRect(...rect(a.rect)); }
+    const p = v.toCanvas(a.rect[0] + 0.1, a.rect[3] - 0.15);
+    g.fillStyle = "#8a7e6e"; g.font = "12px IBM Plex Mono"; g.fillText(name + (held[name] ? ` · ${held[name]}` : ""), p.x, p.y + 12);
+  }
+  for (const o of L.obstacles) { g.fillStyle = o.kind === "wall" ? "#3a3428" : "#6b5a3e"; g.fillRect(...rect(o.rect)); }
+  for (const [id, loc] of Object.entries(L.locations)) {
+    const p = v.toCanvas(loc.x, loc.y);
+    g.fillStyle = id.startsWith("slot:") ? "#4a4235" : "#d4821a";
+    g.beginPath(); g.arc(p.x, p.y, id.startsWith("slot:") ? 3 : 5, 0, 2 * Math.PI); g.fill();
+    if (!id.startsWith("slot:")) { g.fillStyle = "#8a7e6e"; g.font = "11px Inter"; g.fillText(id, p.x + 8, p.y - 6); }
+  }
+  for (const r of S.fleet ? S.fleet.robots : []) drawRobot(g, v, r);
+}
+
+function drawRobot(g, v, r) {
+  const p = v.toCanvas(r.x, r.y), rad = 0.22 * v.scale, col = robotColor(r.name);
+  g.fillStyle = col; g.globalAlpha = r.state === "DOWN" ? 0.35 : 1;
+  g.beginPath(); g.arc(p.x, p.y, rad, 0, 2 * Math.PI); g.fill();
+  g.strokeStyle = "#111"; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y);
+  g.lineTo(p.x + Math.cos(r.yaw) * rad, p.y - Math.sin(r.yaw) * rad); g.stroke();
+  if (S.selected === r.name) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, rad + 4, 0, 2 * Math.PI); g.stroke(); }
+  g.globalAlpha = 1; g.fillStyle = "#ede8df"; g.font = "bold 12px IBM Plex Mono"; g.fillText(r.name, p.x + rad + 4, p.y + 4);
+}
+
+function renderRobots() {
+  const robots = S.fleet ? S.fleet.robots : [];
+  $("robots").innerHTML = robots.map((r) => {
+    const st = stateStyle(r.state), lvl = batteryLevel(r.battery_pct), h = S.health[r.name];
+    const paused = r.state === "PAUSED";
+    return `<div class="robot ${S.selected === r.name ? "selected" : ""}">
+      <div class="top"><span class="name" data-select="${esc(r.name)}" style="color:${robotColor(r.name)}">${esc(r.name)}</span>
+        <span class="chip" style="background:${st.color}">${esc(st.label)}</span><div class="spacer"></div>
+        <button class="small" data-pause="${esc(r.name)}" data-paused="${paused ? 0 : 1}">${paused ? "Resume" : "Pause"}</button></div>
+      <div class="what">${esc(robotSummary(r))}</div>
+      <div class="bar"><div style="width:${Math.max(0, r.battery_pct)}%;background:${BATTERY_COLORS[lvl]}"></div></div>
+      <div class="meta"><span>battery ${r.battery_pct.toFixed(0)}% <span class="sim">(simulated)</span></span>
+        <span>${h ? `health ${esc(h.status)} · odom ${h.odom_age_s.toFixed(1)}s` : "health –"}</span></div></div>`;
+  }).join("");
+}
+
+function renderQueue() {
+  const tasks = S.fleet ? S.fleet.tasks : [];
+  $("queue").innerHTML = tasks.length ? tasks.map((t) => `<tr><td>${t.id >= 2e9 ? "int" : t.id}</td><td>${esc(t.kind)}</td>
+    <td>${esc(t.item_id)}</td><td>${esc(t.from_loc)} → ${esc(t.to_loc)}</td><td>${esc(t.status)}</td><td>${esc(t.robot)}</td>
+    <td><button class="small" data-cancel="${t.id}">Cancel</button></td></tr>`).join("")
+    : `<tr><td colspan="7" style="color:var(--muted)">${S.fleet ? "no tasks" : "robots offline"}</td></tr>`;
+}
+
+// ---------- interactions ----------
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-select],[data-pause],[data-cancel]");
+  if (!el) return;
+  if (el.dataset.select) { S.selected = S.selected === el.dataset.select ? null : el.dataset.select; render(); }
+  if (el.dataset.pause) call("/fleet/pause_robot", "warehouse_interfaces/srv/PauseRobot", { robot: el.dataset.pause, paused: el.dataset.paused === "1" });
+  if (el.dataset.cancel) call("/fleet/cancel_task", "warehouse_interfaces/srv/CancelTask", { task_id: Number(el.dataset.cancel) });
+});
+
+$("map").addEventListener("click", (e) => {
+  if (!S.layout || !S.fleet) return;
+  const c = $("map"), b = c.getBoundingClientRect();
+  const v = makeView(S.layout.floor, c.width, c.height, 16);
+  const w = v.toWorld((e.clientX - b.left) * (c.width / b.width), (e.clientY - b.top) * (c.height / b.height));
+  if (!w) return;
+  const hit = S.fleet.robots.find((r) => Math.hypot(r.x - w.x, r.y - w.y) < 0.4);
+  if (hit) { S.selected = hit.name; render(); return; }
+  if (!S.selected) { toast("Select a robot first (click it or its name)"); return; }
+  call("/fleet/send_goal", "warehouse_interfaces/srv/SendGoal", { robot: S.selected, location: "", x: w.x, y: w.y, yaw: 0 });
+});
+
+// ---------- chainly (REST) ----------
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail ? String(body.detail) : `HTTP ${r.status}`);
+  return body;
+}
+
+async function refreshChainly() {
+  try {
+    const [{ items }, { tasks }] = await Promise.all([api("/api/warehouse/stock"), api("/api/warehouse/tasks")]);
+    if (!$("item").options.length) $("item").innerHTML = items.map((i) => `<option>${esc(i.item_id)}</option>`).join("");
+    $("stock").innerHTML = items.map((i) => `<tr><td>${esc(i.item_id)} ${esc(i.item_name)}</td>
+      <td class="num">${i.current_stock}</td><td class="num">${i.available}</td></tr>`).join("");
+    $("ctasks").innerHTML = tasks.slice(0, 12).map((t) => `<tr><td>${t.id}</td><td>${esc(t.kind)}</td><td>${esc(t.item_id)} ×${t.qty}</td>
+      <td>${esc(t.status)}</td><td>${esc(t.robot || "")}</td></tr>`).join("") || `<tr><td colspan="5" style="color:var(--muted)">no tasks yet</td></tr>`;
+  } catch (e) { $("ctasks").innerHTML = `<tr><td colspan="5">chainly: ${esc(e.message)}</td></tr>`; }
+}
+
+$("demo").onclick = async () => {
+  try { const r = await api("/api/warehouse/demo-pos", { method: "POST" });
+    toast(`${r.purchase_orders.length} demo POs loaded. Approve them on the Agent 3 page to create putaway tasks.`);
+  } catch (e) { toast(e.message); }
+};
+$("dispatch").onclick = async () => {
+  try { const t = await api("/api/warehouse/tasks", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: $("item").value, qty: Number($("qty").value) }) });
+    toast(`Pick task ${t.id} created`); refreshChainly();
+  } catch (e) { toast(e.message); }
+};
+
+api("/api/warehouse/layout").then((l) => { S.layout = l; render(); }).catch((e) => toast(`layout: ${e.message}`));
+refreshChainly();
+setInterval(refreshChainly, 3000);
+</script>
+</body>
+</html>
