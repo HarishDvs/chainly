@@ -1,0 +1,141 @@
+<?xml version="1.0"?>
+<!-- GENERATED from config/layout.yaml by warehouse_sim.generate: do not edit by hand -->
+<sdf version="1.6">
+  <world name="warehouse">
+    <physics name="3ms" type="ode">
+      <max_step_size>0.003</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <scene><shadows>0</shadows><ambient>0.6 0.6 0.6 1</ambient></scene>
+    <light name="sun" type="directional">
+      <cast_shadows>0</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.2 -0.9</direction>
+    </light>
+    <model name="ground_plane">
+      <static>1</static>
+      <link name="link">
+        <collision name="collision"><geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry></collision>
+        <visual name="visual"><geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material><ambient>0.75 0.75 0.72 1</ambient><diffuse>0.75 0.75 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='wall_south'>
+      <static>1</static>
+      <pose>7.000 0.100 0.500 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>14.000 0.200 1.000</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>14.000 0.200 1.000</size></box></geometry>
+          <material><ambient>0.550 0.550 0.600 1</ambient><diffuse>0.550 0.550 0.600 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='wall_north'>
+      <static>1</static>
+      <pose>7.000 9.900 0.500 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>14.000 0.200 1.000</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>14.000 0.200 1.000</size></box></geometry>
+          <material><ambient>0.550 0.550 0.600 1</ambient><diffuse>0.550 0.550 0.600 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='wall_west'>
+      <static>1</static>
+      <pose>0.100 5.000 0.500 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>0.200 10.000 1.000</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>0.200 10.000 1.000</size></box></geometry>
+          <material><ambient>0.550 0.550 0.600 1</ambient><diffuse>0.550 0.550 0.600 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='wall_east'>
+      <static>1</static>
+      <pose>13.900 5.000 0.500 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>0.200 10.000 1.000</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>0.200 10.000 1.000</size></box></geometry>
+          <material><ambient>0.550 0.550 0.600 1</ambient><diffuse>0.550 0.550 0.600 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='shelf_A'>
+      <static>1</static>
+      <pose>7.000 2.300 0.800 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>7.000 0.600 1.600</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>7.000 0.600 1.600</size></box></geometry>
+          <material><ambient>0.850 0.450 0.100 1</ambient><diffuse>0.850 0.450 0.100 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='shelf_B'>
+      <static>1</static>
+      <pose>7.000 4.300 0.800 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>7.000 0.600 1.600</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>7.000 0.600 1.600</size></box></geometry>
+          <material><ambient>0.850 0.450 0.100 1</ambient><diffuse>0.850 0.450 0.100 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='shelf_C'>
+      <static>1</static>
+      <pose>7.000 6.300 0.800 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>7.000 0.600 1.600</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>7.000 0.600 1.600</size></box></geometry>
+          <material><ambient>0.850 0.450 0.100 1</ambient><diffuse>0.850 0.450 0.100 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='shelf_D'>
+      <static>1</static>
+      <pose>7.000 8.300 0.800 0 0 0</pose>
+      <link name='link'>
+        <collision name='collision'><geometry><box><size>7.000 0.600 1.600</size></box></geometry></collision>
+        <visual name='visual'><geometry><box><size>7.000 0.600 1.600</size></box></geometry>
+          <material><ambient>0.850 0.450 0.100 1</ambient><diffuse>0.850 0.450 0.100 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='marking_dock'>
+      <static>1</static>
+      <pose>1.500 1.000 0.002 0 0 0</pose>
+      <link name='link'>
+        <visual name='visual'><geometry><box><size>1.800 1.400 0.004</size></box></geometry>
+          <material><ambient>0.200 0.400 0.900 1</ambient><diffuse>0.200 0.400 0.900 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='marking_packing'>
+      <static>1</static>
+      <pose>12.500 1.000 0.002 0 0 0</pose>
+      <link name='link'>
+        <visual name='visual'><geometry><box><size>1.800 1.400 0.004</size></box></geometry>
+          <material><ambient>0.900 0.600 0.100 1</ambient><diffuse>0.900 0.600 0.100 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='marking_chargers'>
+      <static>1</static>
+      <pose>1.800 9.200 0.002 0 0 0</pose>
+      <link name='link'>
+        <visual name='visual'><geometry><box><size>3.000 1.000 0.004</size></box></geometry>
+          <material><ambient>0.100 0.700 0.300 1</ambient><diffuse>0.100 0.700 0.300 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

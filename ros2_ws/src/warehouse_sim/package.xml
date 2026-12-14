@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>warehouse_sim</name>
+  <version>0.1.0</version>
+  <description>Warehouse layout (single source of truth) and the generated Gazebo world, Nav2 map and layout JSON.</description>
+  <maintainer email="harish@example.com">Harish</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-pil</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

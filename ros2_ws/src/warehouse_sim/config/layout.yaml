@@ -1,0 +1,42 @@
+# Warehouse layout: the single source of truth.
+# Generated from this file (python -m warehouse_sim.generate): Gazebo world, Nav2 map, layout.json.
+# Units: metres, radians. Frame: map, origin at the bottom-left corner of the floor.
+floor: {width: 14.0, height: 10.0}
+wall_thickness: 0.2
+wall_height: 1.0
+
+# Shelf rows: [x_min, y_min, x_max, y_max]. Aisles lie between them.
+shelf_height: 1.6
+shelves:
+  A: [3.5, 2.0, 10.5, 2.6]
+  B: [3.5, 4.0, 10.5, 4.6]
+  C: [3.5, 6.0, 10.5, 6.6]
+  D: [3.5, 8.0, 10.5, 8.6]
+
+# One-robot-wide aisles (reserved by the fleet manager), each with an entry waypoint per end.
+aisles:
+  aisle1: {rect: [3.5, 2.6, 10.5, 4.0], west: [3.0, 3.3], east: [11.0, 3.3]}
+  aisle2: {rect: [3.5, 4.6, 10.5, 6.0], west: [3.0, 5.3], east: [11.0, 5.3]}
+  aisle3: {rect: [3.5, 6.6, 10.5, 8.0], west: [3.0, 7.3], east: [11.0, 7.3]}
+
+# Named locations: [x, y, yaw]
+locations:
+  dock: [1.5, 1.0, 3.1416]
+  packing: [12.5, 1.0, 0.0]
+  charger1: [0.8, 9.2, -1.5708]
+  charger2: [1.8, 9.2, -1.5708]
+  charger3: [2.8, 9.2, -1.5708]
+
+# Item slots: 4 per aisle on the aisle centreline, facing the upper shelf.
+slot_x: [4.5, 6.0, 7.5, 9.0]
+slot_yaw: 1.5708
+slots:
+  aisle1: [ITM001, ITM002, ITM003, ITM004]
+  aisle2: [ITM005, ITM006, ITM007, ITM008]
+  aisle3: [ITM009, ITM010, ITM011, ITM012]
+
+# Floor markings (visual only, no collision): [x_min, y_min, x_max, y_max, r, g, b]
+markings:
+  dock: [0.6, 0.3, 2.4, 1.7, 0.2, 0.4, 0.9]
+  packing: [11.6, 0.3, 13.4, 1.7, 0.9, 0.6, 0.1]
+  chargers: [0.3, 8.7, 3.3, 9.7, 0.1, 0.7, 0.3]

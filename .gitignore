@@ -32,3 +32,8 @@ docs/*.pptx
 
 # Large external datasets
 data/walmart_data.csv
+
+# colcon outputs
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/

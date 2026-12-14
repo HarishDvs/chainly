@@ -1,7 +1,9 @@
 """
 /api/warehouse: stock, dispatch orders (pick tasks) and the ROS bridge's task events.
 """
+import json
 import sqlite3
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +14,9 @@ from ..store.db import get_conn
 from .guards import require_bridge_token, require_local_mode
 
 router = APIRouter(prefix="/api/warehouse", tags=["warehouse"])
+
+# Generated from ros2_ws/src/warehouse_sim/config/layout.yaml (python3 -m warehouse_sim.generate)
+LAYOUT_JSON = Path(__file__).resolve().parent.parent / "data" / "layout.json"
 
 TaskStatus = Literal["pending", "queued", "assigned", "active", "requeued", "completed", "failed", "cancelled"]
 EventStatus = Literal["queued", "assigned", "active", "requeued", "completed", "failed", "cancelled"]
@@ -31,6 +36,14 @@ class TaskEvent(BaseModel):
 @router.get("/stock")
 def get_stock(conn: sqlite3.Connection = Depends(get_conn)):
     return {"items": stock.list_stock(conn)}
+
+
+@router.get("/layout")
+def get_layout():
+    """Warehouse geometry and named locations (dock, packing, chargers, item slots)."""
+    if not LAYOUT_JSON.exists():
+        raise HTTPException(status_code=404, detail="Layout not generated")
+    return json.loads(LAYOUT_JSON.read_text(encoding="utf-8"))
 
 
 @router.get("/tasks")
