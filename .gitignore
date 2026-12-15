@@ -37,3 +37,6 @@ data/walmart_data.csv
 ros2_ws/build/
 ros2_ws/install/
 ros2_ws/log/
+
+# Personal notes, never published
+docs/private/
