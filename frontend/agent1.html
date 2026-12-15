@@ -21,20 +21,24 @@
   <div class="title">
     <div class="kicker">Agent 1 · inventory + alert</div>
     <h1>Stock risk</h1>
-    <p>Reads the warehouse's live stock (the robots move it), applies the reorder rule, and estimates how many days each item
-      lasts at its recent sales rate. The LLM then ranks urgency and recommends order quantities.</p>
+    <p>Which products are about to run out? This page checks every item in the warehouse (live: the robots change these numbers)
+      and works out how many days its stock will last. The AI then reviews the same data and recommends what to reorder.</p>
   </div>
 
   <div class="grid g4" id="stats" style="margin-bottom:16px"></div>
 
   <div class="side">
     <div class="card">
-      <h2>Risk board <small>live stock · flagged items first · the white tick on each bar is the reorder point</small></h2>
+      <h2>Every item, most urgent first</h2>
+      <div class="explain"><b>How to read this.</b>
+        <ul><li><b>Stock level</b>: how full the item's shelf space is. The white tick marks the <i>reorder point</i>: once stock drops below it, it's time to order more.</li>
+          <li><b>Lasts</b>: how many days the current stock will last if it keeps selling at its average daily rate.</li>
+          <li><b>Status</b>: critical = runs out within a week, high = within 3 weeks. "AI says" fills in after you run the agents.</li></ul></div>
       <div style="overflow-x:auto">
         <table>
-          <thead><tr><th>item</th><th style="width:150px">stock vs max</th><th class="num">stock</th><th class="num">reorder</th>
-            <th class="num">% max</th><th>last 30 days sales</th><th class="num">/day</th><th class="num">cover</th><th>rule</th><th>LLM</th></tr></thead>
-          <tbody id="board"><tr><td colspan="10" class="muted">loading…</td></tr></tbody>
+          <thead><tr><th>item</th><th style="width:220px">stock level</th><th class="num">sells / day</th><th class="num">lasts</th>
+            <th>status</th><th>AI says</th></tr></thead>
+          <tbody id="board"><tr><td colspan="6" class="muted">loading…</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -42,7 +46,8 @@
     <div class="stack">
       <div class="card">
         <h2>Run the agents</h2>
-        <p>Runs the LangGraph pipeline on the live stock: inventory → forecast → supplier (only if something is critical).</p>
+        <p>Three AI agents run one after another on the live stock: find the risky items, forecast their demand, and draft purchase orders
+          (only if something is critical). On the free AI plan this takes about 1–2 minutes.</p>
         <div class="steps" style="margin:12px 0">
           <span class="step" id="s1">1 · inventory</span><span class="arrow">→</span>
           <span class="step" id="s2">2 · forecast</span><span class="arrow">→</span>
@@ -56,14 +61,11 @@
         <div id="result"></div>
       </div>
       <div class="card">
-        <h2>The rule, by hand</h2>
-        <div class="log">flag if  stock &lt; reorder point
-   or  stock / max &lt; <span id="thr">20</span>%
-
-cover = stock / avg sales per day (90 d)
-urgency (board) = cover ≤ 7 d critical,
-                  ≤ 21 d high, else medium</div>
-        <p class="hint">Agent 1's prompt states the same rule. The board computes it without the LLM, so you can check the LLM against it.</p>
+        <h2>How an item gets flagged</h2>
+        <p>An item needs attention if <b style="color:var(--text)">either</b> is true:</p>
+        <ul style="color:var(--muted);margin:6px 0 10px 18px;font-size:14.5px"><li>its stock is below its reorder point, or</li>
+          <li>its shelf is less than <span id="thr">20</span>% full.</li></ul>
+        <p>The table works this out with plain arithmetic. The AI is given the same rule, so you can check its answer against the table.</p>
       </div>
     </div>
   </div>
@@ -71,7 +73,7 @@ urgency (board) = cover ≤ 7 d critical,
 <div id="toast"></div>
 
 <script type="module">
-import { api, esc, toast, llmStatus, stockBar, sparkline, urgencyOf, URGENCY_LABEL, coverText } from "/static/js/agentkit.js";
+import { api, esc, toast, llmStatus, stockBar, urgencyOf, URGENCY_LABEL, coverText } from "/static/js/agentkit.js";
 const $ = (id) => document.getElementById(id);
 let items = [], history = {}, llmById = {};
 
@@ -85,25 +87,26 @@ function render() {
   const flagged = items.filter((i) => i.flagged);
   const lowest = items.filter((i) => i.days_of_cover != null).sort((a, b) => a.days_of_cover - b.days_of_cover)[0];
   $("stats").innerHTML = [
-    [items.length, "items checked"], [flagged.length, "flagged by the rule"],
-    [items.filter((i) => i.below_reorder).length, "below reorder point"],
-    [lowest ? coverText(lowest.days_of_cover) : "–", lowest ? `lowest cover · ${lowest.item_id}` : "lowest cover"],
+    [items.length, "items in the warehouse"], [flagged.length, "need attention"],
+    [items.filter((i) => urgencyOf(i) === "crit").length, "run out within a week"],
+    [lowest ? coverText(lowest.days_of_cover) : "–", lowest ? `until ${lowest.item_name} runs out` : "shortest time left"],
   ].map(([v, l]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
 
   const sorted = [...items].sort((a, b) => (b.flagged - a.flagged) || ((a.days_of_cover ?? 1e9) - (b.days_of_cover ?? 1e9)));
   $("board").innerHTML = sorted.map((i) => {
     const u = urgencyOf(i), llm = llmById[i.item_id];
-    const rule = i.flagged ? `<span class="chip ${u}">${URGENCY_LABEL[u]}</span><div class="sim">${esc(i.reasons.join(" · "))}</div>`
+    const why = [i.below_reorder && `below its reorder point of ${i.reorder_point}`, i.below_threshold && `shelf only ${i.stock_pct}% full`].filter(Boolean);
+    const rule = i.flagged ? `<span class="chip ${u}">${URGENCY_LABEL[u]}</span><div class="sim" style="margin-top:4px">${esc(why.join(", "))}</div>`
                            : `<span class="chip ok">ok</span>`;
-    const llmCell = !Object.keys(llmById).length ? `<span class="sim">not run</span>`
+    const llmCell = !Object.keys(llmById).length ? `<span class="sim">run the agents to see</span>`
       : llm ? `<span class="chip ${({ critical: "crit", high: "high", medium: "med" })[llm.urgency] || "med"}">${esc(llm.urgency)}</span>
-               <div class="sim">order ${esc(llm.recommended_order_qty)} · ${esc(llm.reason)}</div>`
-      : `<span class="sim">not flagged</span>`;
-    return `<tr class="${i.flagged ? "hl" : ""}"><td><b class="mono">${esc(i.item_id)}</b><div class="sim">${esc(i.item_name)}</div></td>
-      <td>${stockBar(i)}</td><td class="num">${i.current_stock}</td><td class="num">${i.reorder_point}</td>
-      <td class="num">${i.stock_pct}%</td><td>${sparkline((history[i.item_id] || []).slice(-30))}</td>
-      <td class="num">${i.avg_daily}</td><td class="num ${u === "crit" ? "bad-t" : ""}">${coverText(i.days_of_cover)}</td>
-      <td style="min-width:190px">${rule}</td><td style="min-width:130px;max-width:240px">${llmCell}</td></tr>`;
+               <div class="sim" style="margin-top:4px">order ${esc(llm.recommended_order_qty)}. ${esc(llm.reason)}</div>`
+      : `<span class="sim">no action</span>`;
+    return `<tr class="${i.flagged ? "hl" : ""}"><td><a href="/agent2?item=${esc(i.item_id)}" style="color:var(--text);text-decoration:none"
+        title="see its sales chart"><b>${esc(i.item_name)}</b></a><div class="sim mono">${esc(i.item_id)}</div></td>
+      <td>${stockBar(i)}<div class="sim" style="margin-top:6px">${i.current_stock} of ${i.max_stock} · reorder at ${i.reorder_point}</div></td>
+      <td class="num">${i.avg_daily}</td><td class="num big ${u === "crit" ? "bad-t" : ""}">${coverText(i.days_of_cover)}</td>
+      <td style="min-width:200px">${rule}</td><td style="min-width:160px;max-width:280px">${llmCell}</td></tr>`;
   }).join("");
 }
 

@@ -21,13 +21,17 @@
   <div class="title">
     <div class="kicker">Agent 3 · supplier + purchase orders</div>
     <h1>Purchase orders</h1>
-    <p>For each item the stock rule flags, the suppliers that carry it are compared on cost, lead time and reliability.
-      The LLM picks one and drafts the PO. Approving a PO creates a putaway task: a robot carries the delivery from the dock to the item's shelf.</p>
+    <p>Who should we buy from? For every item that needs restocking, this page compares the suppliers that sell it. The AI picks one
+      and drafts a purchase order (PO). When you approve a PO, a robot is given the job of shelving the delivery when it arrives.</p>
   </div>
 
   <div class="side">
     <div class="card">
-      <h2>Supplier comparison <small>flagged items · quantity = refill to max stock</small></h2>
+      <h2>Supplier options for items that need restocking</h2>
+      <div class="explain"><b>How to read this.</b> One box per item, most urgent first. Each row is a supplier.
+        <ul><li><b>Order cost</b> is the price of refilling the shelf to full (or the supplier's minimum order, if that's bigger).</li>
+          <li><b>Delivery</b> is how many days the supplier takes. If that's longer than the stock lasts, the item <span class="bad-t">runs out first</span>.</li>
+          <li><b>Reliability</b> is the supplier's on-time score out of 100.</li></ul></div>
       <div id="compare" class="stack"><p class="muted">loading…</p></div>
     </div>
 
@@ -68,18 +72,20 @@ function renderCompare(o) {
     const costs = offers.map((s) => supplierCost(s, need));
     const best = (f) => offers.length ? offers.reduce((b, s, k) => (f(s, k) < f(offers[b], b) ? k : b), 0) : -1;
     const cheap = best((s, k) => costs[k].cost), fast = best((s) => s.lead_time_days), rel = best((s) => -s.reliability_score);
-    const rows = offers.map((s, k) => `<tr><td>${esc(s.name)}
-        ${k === cheap ? '<span class="tag">cheapest</span>' : ""} ${k === fast ? '<span class="tag">fastest</span>' : ""}
-        ${k === rel ? '<span class="tag">most reliable</span>' : ""}</td>
-      <td class="num">${money(s.unit_price)}</td><td class="num">${s.min_order}</td><td class="num">${s.lead_time_days} d</td>
-      <td class="num">${s.reliability_score}</td><td class="num">${costs[k].qty}</td><td class="num">${money(costs[k].cost)}</td>
-      <td class="num ${s.lead_time_days >= (i.days_of_cover ?? 1e9) ? "bad-t" : "ok-t"}">${s.lead_time_days >= (i.days_of_cover ?? 1e9) ? "runs out first" : "arrives in time"}</td></tr>`).join("");
+    const late = (s) => s.lead_time_days >= (i.days_of_cover ?? 1e9);
+    const rows = offers.map((s, k) => `<tr><td><b>${esc(s.name)}</b><div class="row" style="gap:4px;margin-top:3px">
+        ${k === cheap ? '<span class="tag">cheapest</span>' : ""}${k === fast ? '<span class="tag">fastest</span>' : ""}
+        ${k === rel ? '<span class="tag">most reliable</span>' : ""}</div></td>
+      <td class="num">${money(s.unit_price)}<div class="sim">min order ${s.min_order}</div></td>
+      <td class="num">${money(costs[k].cost)}<div class="sim">${costs[k].qty} units</div></td>
+      <td class="num">${s.lead_time_days} days<div class="sim ${late(s) ? "bad-t" : "ok-t"}">${late(s) ? "runs out first" : "arrives in time"}</div></td>
+      <td class="num">${s.reliability_score}<span class="sim"> / 100</span></td></tr>`).join("");
     return `<div class="sub"><div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <span><b class="mono">${esc(i.item_id)}</b> ${esc(i.item_name)}</span>
-        <span class="row"><span class="chip ${u}">${URGENCY_LABEL[u]}</span>
-          <span class="sim">stock ${i.current_stock}/${i.max_stock} · cover ${coverText(i.days_of_cover)} · need ${need}</span></span></div>
-      ${offers.length ? `<div style="overflow-x:auto"><table><thead><tr><th>supplier</th><th class="num">unit</th><th class="num">min</th>
-        <th class="num">lead</th><th class="num">reliab.</th><th class="num">qty</th><th class="num">cost</th><th class="num">vs cover</th></tr></thead>
+        <span><b style="font-size:16px">${esc(i.item_name)}</b> <span class="sim mono">${esc(i.item_id)}</span></span>
+        <span class="chip ${u}">${URGENCY_LABEL[u]}</span></div>
+      <p class="hint" style="margin:0 0 6px">${i.current_stock} of ${i.max_stock} in stock, lasts <b style="color:var(--text)">${coverText(i.days_of_cover)}</b>. Refilling needs ${need} units.</p>
+      ${offers.length ? `<div style="overflow-x:auto"><table><thead><tr><th>supplier</th><th class="num">price / unit</th>
+        <th class="num">order cost</th><th class="num">delivery</th><th class="num">reliability</th></tr></thead>
         <tbody>${rows}</tbody></table></div>` : `<p class="hint">No supplier in the catalog carries this item.</p>`}</div>`;
   }).join("");
 }

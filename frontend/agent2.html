@@ -21,38 +21,45 @@
   <div class="title">
     <div class="kicker">Agent 2 · demand forecast</div>
     <h1>Forecast</h1>
-    <p>90 days of sales per item, smoothed with a 7-day moving average, and how long today's stock lasts at that rate.
-      The LLM reads the same history and forecasts the next 30 days, which is drawn on the same chart.</p>
+    <p>How much of each item will we sell next month? The chart shows the last 90 days of sales. Ask the AI for a forecast
+      and its prediction for the next 30 days is drawn on the same chart, so you can compare it with what actually happened.</p>
   </div>
 
   <div class="side">
     <div class="stack">
       <div class="card">
         <h2 id="chartTitle">Sales history</h2>
-        <div id="chart"></div>
-        <div class="row hint" style="gap:16px">
-          <span><b style="color:var(--dim)">━</b> daily sales</span><span><b class="warn-t">━</b> 7-day average</span>
-          <span><b style="color:var(--cyan)">┅</b> LLM forecast</span></div>
+        <div class="explain"><b>How to read this chart.</b> It shows how many units of this item were sold each day.
+          <ul><li>Left of the dotted line is the past 90 days; right of it (after you run a forecast) is the next 30 days.</li>
+            <li>The thin grey line is the actual daily sales. It jumps around a lot, so the <b>amber line</b> smooths it: each point is the average of the 7 days before it.</li>
+            <li>The <b>blue dashed line</b> is what the AI expects to sell each day for the next 30 days.</li>
+            <li>Hover over the chart to see the numbers for any day.</li></ul></div>
+        <div id="chart" class="chartbox"></div>
+        <div class="legend"><span><i style="border-color:#8a7e6e"></i>units sold per day</span>
+          <span><i style="border-color:var(--avg);border-top-width:3px"></i>7-day average</span>
+          <span><i style="border-color:var(--fc);border-top-style:dashed;border-top-width:3px"></i>AI forecast (next 30 days)</span></div>
       </div>
-      <div class="grid" id="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+      <div class="grid" id="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"></div>
       <div class="card">
-        <h2>Forecast the next 30 days <small>LLM · Groq</small></h2>
+        <h2>Forecast the next 30 days <small>AI · about 5 seconds per item</small></h2>
+        <p style="margin-bottom:12px">The AI reads the same 90 days of sales and predicts each of the next 30 days. Compare its daily average with the history's to see if it expects demand to change.</p>
         <div class="row"><button class="primary" id="run">Forecast this item</button><button id="runAll">Forecast all items</button></div>
         <div id="result"></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Items <small>click one · trend = last 30 days vs the 30 before</small></h2>
-      <table><thead><tr><th>item</th><th>90 days</th><th class="num">/day</th><th class="num">trend</th></tr></thead>
-        <tbody id="items"><tr><td colspan="4" class="muted">loading…</td></tr></tbody></table>
+      <h2>Items <small>click one to chart it</small></h2>
+      <p class="hint" style="margin:-4px 0 8px">Sold/day is the 90-day average. Trend compares the last 30 days with the 30 before them.</p>
+      <table><thead><tr><th>item</th><th class="num">sold / day</th><th class="num">trend</th></tr></thead>
+        <tbody id="items"><tr><td colspan="3" class="muted">loading…</td></tr></tbody></table>
     </div>
   </div>
 </div>
 <div id="toast"></div>
 
 <script type="module">
-import { api, esc, toast, llmStatus, historyChart, sparkline, coverText } from "/static/js/agentkit.js";
+import { api, esc, toast, llmStatus, historyChart, bindChartHover, coverText } from "/static/js/agentkit.js";
 const $ = (id) => document.getElementById(id);
 let items = [], history = {}, forecasts = {}, sel = null;
 
@@ -62,7 +69,7 @@ const trendClass = (t) => (t == null ? "" : t > 5 ? "warn-t" : t < -5 ? "ok-t" :
 function renderList() {
   $("items").innerHTML = items.map((i) => `<tr data-id="${esc(i.item_id)}" style="cursor:pointer${i.item_id === sel ? ";background:var(--card2)" : ""}">
     <td><b class="mono">${esc(i.item_id)}</b><div class="sim">${esc(i.item_name)}</div></td>
-    <td>${sparkline(history[i.item_id] || [], { width: 90 })}</td><td class="num">${i.avg_daily}</td>
+    <td class="num">${i.avg_daily}</td>
     <td class="num ${trendClass(i.sales.trend_pct)}">${trendText(i.sales.trend_pct)}</td></tr>`).join("");
 }
 
@@ -71,17 +78,20 @@ function renderItem() {
   const f = forecasts[sel];
   const daily = f ? (f.daily_forecast || []).map((d) => Number(d.predicted_units) || 0) : [];
   $("chartTitle").innerHTML = `<span class="mono">${esc(i.item_id)}</span> · ${esc(i.item_name)} <small>last ${(history[sel] || []).length} days${f ? " + 30-day forecast" : ""}</small>`;
-  $("chart").innerHTML = historyChart(history[sel] || [], { forecast: daily });
+  $("chart").innerHTML = historyChart(history[sel] || [], { forecast: daily }) + '<div class="tip"></div>';
+  bindChartHover($("chart"), history[sel] || [], { forecast: daily });
   const s = i.sales;
   $("stats").innerHTML = [
-    [s.avg_90, "avg units / day (90 d)"],
-    [`${s.last_30_avg} vs ${s.prev_30_avg}`, `last 30 d vs previous 30 d (${trendText(s.trend_pct)})`],
-    [`${s.min}–${s.max}`, "daily range"],
-    [coverText(i.days_of_cover), `cover: ${i.current_stock} in stock ÷ ${i.avg_daily}/day`],
+    [s.avg_90, "units sold per day, on average (last 90 days)"],
+    [trendText(s.trend_pct), `trend: last 30 days averaged ${s.last_30_avg}/day vs ${s.prev_30_avg}/day before`],
+    [`${s.min} – ${s.max}`, "quietest and busiest day"],
+    [coverText(i.days_of_cover), `stock lasts: ${i.current_stock} in stock ÷ ${i.avg_daily} sold per day`],
   ].map(([v, l]) => `<div class="stat"><div class="v" style="font-size:18px">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   $("result").innerHTML = f ? `<div class="sub" style="margin-top:12px">
-      <div class="row"><span class="tag">${esc(f.trend)}</span><span class="tag">confidence ${esc(f.confidence)}</span>
-        <span class="muted">LLM: ${esc(f.avg_daily_forecast)}/day, ${esc(f.total_predicted_30d)} in 30 d · history: ${s.avg_90}/day</span></div>
+      <div class="row"><span class="tag">trend: ${esc(f.trend)}</span><span class="tag">AI confidence: ${esc(f.confidence)}</span>
+        </div>
+      <p style="margin-top:8px;color:var(--text)">The AI expects <b class="big">${esc(f.avg_daily_forecast)}</b> sold per day
+        (${esc(f.total_predicted_30d)} over 30 days), compared with <b class="big">${s.avg_90}</b> per day over the last 90 days.</p>
       <p style="margin-top:8px">${esc(f.restock_recommendation || "")}</p>
       <p class="hint">${(f.key_factors || []).map(esc).join(" · ")}</p></div>` : "";
 }

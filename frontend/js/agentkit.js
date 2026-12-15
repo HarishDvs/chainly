@@ -56,7 +56,7 @@ export function urgencyOf(item) {
 }
 export const URGENCY_LABEL = { crit: "critical", high: "high", med: "medium", ok: "ok" };
 
-export const coverText = (d) => (d == null ? "no sales" : `${(Math.round(d * 10) / 10).toFixed(1)} d`);
+export const coverText = (d) => (d == null ? "no sales" : `${(Math.round(d * 10) / 10).toFixed(1)} days`);
 
 /** What ordering `need` units costs at this supplier, rounding up to its minimum order. */
 export function supplierCost(offer, need) {
@@ -74,29 +74,72 @@ export function stockBar(item) {
     <div style="position:absolute;top:-3px;left:${rp}%;width:2px;height:12px;background:var(--text);opacity:.7"></div></div>`;
 }
 
-/** Line chart: history (+ moving average) and an optional forecast continuing after it. */
-export function historyChart(history, { forecast = [], window = 7, width = 760, height = 220 } = {}) {
-  const pad = { l: 34, r: 10, t: 10, b: 22 };
+const CHART = { width: 760, height: 280, pad: { l: 40, r: 14, t: 14, b: 26 } };
+
+function chartScale(history, forecast) {
+  const { width, height, pad } = CHART;
   const all = history.length + forecast.length;
   const max = Math.max(1, ...history, ...forecast) * 1.1;
   const xAt = (i) => pad.l + (all > 1 ? (i / (all - 1)) * (width - pad.l - pad.r) : 0);
+  const yAt = (v) => height - pad.b - (v / max) * (height - pad.t - pad.b);
+  return { all, max, xAt, yAt };
+}
+
+/** Line chart: daily sales (grey context), 7-day average (amber), optional LLM forecast (blue, dashed). */
+export function historyChart(history, { forecast = [], window = 7 } = {}) {
+  const { width, height, pad } = CHART;
+  const { max, xAt } = chartScale(history, forecast);
   const box = (from, n) => ({ x0: xAt(from), x1: xAt(from + n - 1), y0: height - pad.b, y1: pad.t, max });
   const ma = movingAverage(history, window);
   const fc = forecast.length ? [history[history.length - 1], ...forecast] : [];
+  const today = xAt(history.length - 1);
   const grid = [0, 0.5, 1].map((f) => {
     const y = height - pad.b - f * (height - pad.t - pad.b);
-    return `<line x1="${pad.l}" x2="${width - pad.r}" y1="${y}" y2="${y}" stroke="rgba(212,130,26,.12)"/>
-      <text x="${pad.l - 6}" y="${y + 3}" text-anchor="end">${Math.round(f * max)}</text>`;
+    return `<line x1="${pad.l}" x2="${width - pad.r}" y1="${y}" y2="${y}" stroke="rgba(237,232,223,.07)"/>
+      <text x="${pad.l - 8}" y="${y + 4}" text-anchor="end">${Math.round(f * max)}</text>`;
   }).join("");
-  const split = forecast.length ? `<line x1="${xAt(history.length - 1)}" x2="${xAt(history.length - 1)}" y1="${pad.t}" y2="${height - pad.b}"
-      stroke="var(--dim)" stroke-dasharray="3 3"/><text x="${xAt(history.length - 1) + 4}" y="${pad.t + 10}">forecast →</text>` : "";
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="sales history chart">${grid}${split}
-    <path d="${linePath(history, box(0, history.length))}" fill="none" stroke="var(--dim)" stroke-width="1.2"/>
-    <path d="${linePath(ma, box(0, history.length))}" fill="none" stroke="var(--amber2)" stroke-width="2"/>
-    ${fc.length ? `<path d="${linePath(fc, box(history.length - 1, fc.length))}" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="5 4"/>` : ""}
-    <text x="${pad.l}" y="${height - 6}">day -${history.length}</text>
-    <text x="${xAt(history.length - 1)}" y="${height - 6}" text-anchor="${forecast.length ? "middle" : "end"}">today</text>
-    ${forecast.length ? `<text x="${width - pad.r}" y="${height - 6}" text-anchor="end">+${forecast.length} d</text>` : ""}</svg>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="units sold per day, 7-day average and forecast">${grid}
+    <line x1="${today}" x2="${today}" y1="${pad.t}" y2="${height - pad.b}" stroke="rgba(237,232,223,.25)" stroke-dasharray="3 4"/>
+    <text x="${today - 6}" y="${pad.t + 12}" text-anchor="end">past</text>
+    ${forecast.length ? `<text x="${today + 6}" y="${pad.t + 12}">forecast</text>` : ""}
+    <path d="${linePath(history, box(0, history.length))}" fill="none" stroke="#8a7e6e" stroke-width="1" opacity=".75"/>
+    <path d="${linePath(ma, box(0, history.length))}" fill="none" stroke="var(--avg)" stroke-width="2.5"/>
+    ${fc.length ? `<path d="${linePath(fc, box(history.length - 1, fc.length))}" fill="none" stroke="var(--fc)" stroke-width="2.5" stroke-dasharray="6 4"/>` : ""}
+    <g class="hover" style="display:none"><line class="hx" y1="${pad.t}" y2="${height - pad.b}" stroke="rgba(237,232,223,.5)"/>
+      <circle class="h1" r="4" fill="var(--avg)" stroke="var(--card)" stroke-width="2"/><circle class="h2" r="4" fill="var(--fc)" stroke="var(--card)" stroke-width="2"/></g>
+    <text x="${pad.l}" y="${height - 6}">${history.length} days ago</text>
+    <text x="${today}" y="${height - 6}" text-anchor="${forecast.length ? "middle" : "end"}">today</text>
+    ${forecast.length ? `<text x="${width - pad.r}" y="${height - 6}" text-anchor="end">+${forecast.length} days</text>` : ""}
+    <rect class="hit" x="${pad.l}" y="0" width="${width - pad.l - pad.r}" height="${height}" fill="transparent"/></svg>`;
+}
+
+/** Crosshair + tooltip for historyChart. `box` is the element holding the svg and a .tip div. */
+export function bindChartHover(box, history, { forecast = [], window = 7 } = {}) {
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  if (!svg || !tip) return;
+  const { all, xAt, yAt } = chartScale(history, forecast);
+  const ma = movingAverage(history, window);
+  const g = svg.querySelector(".hover"), hx = svg.querySelector(".hx"), h1 = svg.querySelector(".h1"), h2 = svg.querySelector(".h2");
+  const hit = svg.querySelector(".hit");
+  hit.addEventListener("mousemove", (ev) => {
+    const r = svg.getBoundingClientRect(), sx = CHART.width / r.width;
+    const x = (ev.clientX - r.left) * sx;
+    let i = Math.round(((x - CHART.pad.l) / (CHART.width - CHART.pad.l - CHART.pad.r)) * (all - 1));
+    i = Math.max(0, Math.min(all - 1, i));
+    const past = i < history.length, X = xAt(i);
+    hx.setAttribute("x1", X); hx.setAttribute("x2", X); g.style.display = "";
+    const avg = past ? ma[i] : null, fc = past ? null : forecast[i - history.length];
+    h1.style.display = avg == null ? "none" : ""; if (avg != null) { h1.setAttribute("cx", X); h1.setAttribute("cy", yAt(avg)); }
+    h2.style.display = fc == null ? "none" : ""; if (fc != null) { h2.setAttribute("cx", X); h2.setAttribute("cy", yAt(fc)); }
+    const when = past ? (i === history.length - 1 ? "today" : `${history.length - 1 - i} days ago`) : `in ${i - history.length + 1} days`;
+    tip.innerHTML = past
+      ? `<div class="muted">${when}</div>sold <b>${history[i]}</b>${avg != null ? ` · 7-day avg <b>${avg.toFixed(1)}</b>` : ""}`
+      : `<div class="muted">${when}</div>forecast <b>${fc}</b> units`;
+    tip.style.display = "block";
+    const left = (X / sx) + 14, w = tip.offsetWidth;
+    tip.style.left = `${left + w > r.width ? left - w - 28 : left}px`; tip.style.top = "10px";
+  });
+  hit.addEventListener("mouseleave", () => { g.style.display = "none"; tip.style.display = "none"; });
 }
 
 /** Tiny sparkline for tables. */

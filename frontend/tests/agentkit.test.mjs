@@ -27,7 +27,7 @@ test("urgencyOf ranks flagged items by days of cover", () => {
 
 test("coverText", () => {
   assert.equal(coverText(null), "no sales");
-  assert.equal(coverText(4.25), "4.3 d");
+  assert.equal(coverText(4.25), "4.3 days");
 });
 
 test("supplierCost rounds the order up to the minimum order", () => {
