@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Logistics Intelligence Platform</title>
+<title>chainly · AI supply chain + robot fleet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -276,6 +276,34 @@
 
   /* ── SHARED ── */
   section { position: relative; z-index: 1; }
+
+  /* ── HERO CTAs + FLEET ── */
+  .hero-sub { color: var(--muted); font-size: 1rem; line-height: 1.7; max-width: 560px; margin: 1.2rem auto 0; }
+  .hero-cta { display: flex; gap: 0.9rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; }
+  #hero .hero-cta { margin-bottom: 2.75rem; }
+  .cta {
+    font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase;
+    text-decoration: none; padding: 0.8rem 1.4rem; border-radius: 4px; border: 1px solid var(--amber);
+    display: inline-flex; align-items: center; gap: 0.55rem; transition: all .2s;
+  }
+  .cta-primary { background: var(--amber); color: #111; }
+  .cta-primary:hover { background: var(--amber2); border-color: var(--amber2); }
+  .cta-ghost { color: var(--amber2); }
+  .cta-ghost:hover { background: rgba(212,130,26,0.1); }
+  .nav-fleet { color: var(--amber2) !important; border-color: var(--amber) !important; }
+  #fleet { padding: 7rem 0; background: var(--bg2); }
+  .fleet-flow {
+    font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em;
+    border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.3rem; margin-bottom: 1.5rem;
+    background: var(--card); line-height: 1.9;
+  }
+  .fleet-flow b { color: var(--amber2); font-weight: 500; }
+  .fleet-tag {
+    display: inline-block; margin-top: 0.9rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.58rem;
+    letter-spacing: 0.12em; color: var(--amber); border: 1px solid rgba(212,130,26,0.3); padding: 0.15rem 0.5rem; border-radius: 3px;
+  }
+  #fleet .prob-grid { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
+  .fleet-note { margin-top: 1.2rem; font-size: 0.8rem; color: var(--muted); }
 
   .container { max-width: 1080px; margin: 0 auto; padding: 0 2rem; }
 
@@ -1031,8 +1059,9 @@
 <nav style="position:fixed;">
   <!-- NEW: scroll progress bar -->
   <div id="navProgress" style="position:absolute;bottom:0;left:0;height:2px;width:0%;background:linear-gradient(90deg,var(--amber),var(--amber2));z-index:1001;pointer-events:none;transition:width 0.1s linear;"></div>
-  <div class="nav-logo">LIP</div>
+  <div class="nav-logo">chainly</div>
   <ul class="nav-links">
+    <li><a href="#fleet">Fleet</a></li>
     <li><a href="#problem">Problem</a></li>
     <li><a href="#solution">Solution</a></li>
     <li><a href="#agents">Agents</a></li>
@@ -1043,6 +1072,7 @@
   </ul>
   <div style="display:flex;align-items:center;gap:0.75rem;">
     <a href="/agent1" style="font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.1em;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:.22rem .65rem;border-radius:3px;transition:all .2s" onmouseover="this.style.color='var(--amber2)';this.style.borderColor='var(--amber)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">LAUNCH APP</a>
+    <a href="/fleet" class="nav-fleet" style="font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.1em;text-decoration:none;border:1px solid;padding:.22rem .65rem;border-radius:3px"><i class="fa-solid fa-robot"></i> ROBOT FLEET</a>
     <div class="nav-pill">AWS Free Tier</div>
     <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">
       <i class="fa fa-moon" id="themeIcon"></i>
@@ -1057,30 +1087,84 @@
   <!-- NEW: particle network canvas -->
   <canvas id="heroCanvas" style="position:absolute;inset:0;z-index:1;pointer-events:none;will-change:transform;"></canvas>
   <div class="hero-content" style="z-index:2;">
-    <p class="hero-eyebrow">Cloud Computing &amp; AI Integration &mdash; 2025</p>
+    <p class="hero-eyebrow">AI supply-chain agents &amp; a ROS 2 warehouse fleet</p>
     <h1 class="hero-title">
-      <span class="hi">Logistics</span><br>
-      Intelligence<br>
-      <span class="hero-title-line2">Platform</span>
+      <span class="hi">chainly</span><br>
+      <span class="hero-title-line2">from stock risk to robot tasks</span>
     </h1>
+    <p class="hero-sub">AI agents flag stock risk, forecast demand and draft purchase orders. Approved orders become tasks for a fleet of simulated warehouse robots, and stock updates when they finish.</p>
+    <div class="hero-cta">
+      <a href="/fleet" class="cta cta-primary"><i class="fa-solid fa-robot"></i> Open fleet control</a>
+      <a href="/agent1" class="cta cta-ghost"><i class="fa-solid fa-brain"></i> Run the AI agents</a>
+    </div>
     <div class="hero-stats">
       <div class="stat-item">
         <div class="stat-num" id="statAgents">3</div>
         <div class="stat-label">AI Agents</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num">$0</div>
-        <div class="stat-label">/ Month</div>
+        <div class="stat-num" id="statRobots">3</div>
+        <div class="stat-label">Robots</div>
       </div>
       <div class="stat-item">
-        <div class="stat-num" id="statWeeks">4</div>
-        <div class="stat-label">Weeks</div>
+        <div class="stat-num">ROS 2</div>
+        <div class="stat-label">Jazzy &middot; Nav2</div>
       </div>
     </div>
   </div>
   <div class="scroll-cue">
     <span>Scroll</span>
     <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- FLEET -->
+<section id="fleet">
+  <div class="container">
+    <div class="sh rv">
+      <div class="sh-tag">Warehouse execution &mdash; ROS 2</div>
+      <h2 class="sh-title">Purchase orders become<br>robot tasks</h2>
+      <p class="sh-desc">Three TurtleBot3 robots run Nav2 in a simulated Gazebo warehouse. A fleet manager assigns the work, a health monitor watches the robots, and the control page shows it all live.</p>
+    </div>
+    <div class="fleet-flow rv">
+      <b>Approve PO</b> &rarr; putaway task &nbsp;&middot;&nbsp; <b>Dispatch order</b> &rarr; pick task
+      &rarr; order bridge &rarr; fleet manager assigns a robot &rarr; Nav2 drives it
+      &rarr; <b>task completed</b> &rarr; stock updates in chainly
+    </div>
+    <div class="prob-grid">
+      <div class="prob-card rv">
+        <div class="prob-n">FLEET MANAGER</div>
+        <div class="prob-icon"><i class="fa-solid fa-diagram-project"></i></div>
+        <div class="prob-title">Assigns and routes tasks</div>
+        <div class="prob-desc">Nearest idle robot with enough battery. Aisles and stations are one-robot zones, so robots never meet head-on. Failed tasks are requeued to another robot.</div>
+        <span class="fleet-tag">rclpy &middot; Python</span>
+      </div>
+      <div class="prob-card rv">
+        <div class="prob-n">HEALTH MONITOR</div>
+        <div class="prob-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+        <div class="prob-title">Watches every robot</div>
+        <div class="prob-desc">Flags a robot DOWN when its odometry stops, STUCK when it stops moving mid-route, and low battery. A robot failure was detected in 2.3 s in testing.</div>
+        <span class="fleet-tag">rclcpp &middot; C++</span>
+      </div>
+      <div class="prob-card rv">
+        <div class="prob-n">ORDER BRIDGE</div>
+        <div class="prob-icon"><i class="fa-solid fa-right-left"></i></div>
+        <div class="prob-title">Connects chainly and ROS</div>
+        <div class="prob-desc">Pulls new tasks from chainly and reports progress back in order, with a token. If chainly goes down, the robots keep working and the bridge retries.</div>
+        <span class="fleet-tag">rclpy &middot; REST</span>
+      </div>
+      <div class="prob-card rv">
+        <div class="prob-n">CONTROL PAGE</div>
+        <div class="prob-icon"><i class="fa-solid fa-display"></i></div>
+        <div class="prob-title">See and steer the fleet</div>
+        <div class="prob-desc">Live warehouse map, robot cards, task queue, alerts, per-robot pause, click-to-send goals and a software e-stop, over rosbridge.</div>
+        <span class="fleet-tag">rosbridge &middot; WebSocket</span>
+      </div>
+    </div>
+    <div class="hero-cta" style="justify-content:flex-start;">
+      <a href="/fleet" class="cta cta-primary"><i class="fa-solid fa-robot"></i> Open fleet control</a>
+    </div>
+    <p class="fleet-note">Robots, battery and load handling are simulated (Gazebo). The e-stop is a software stop, not a safety-rated one. The fleet page needs the ROS side running locally; on the hosted site it shows the robots as offline.</p>
   </div>
 </section>
 
@@ -1531,7 +1615,7 @@
 
 <!-- FOOTER -->
 <footer>
-  <div class="footer-name">Logistics Intelligence Platform &middot; 2025</div>
+  <div class="footer-name">chainly &middot; AI supply chain + ROS 2 warehouse fleet</div>
   <div class="footer-sub">Cloud Computing &amp; AI Integration</div>
 </footer>
 
@@ -1624,9 +1708,9 @@
       requestAnimationFrame(step);
     }
     const agentsStat = document.getElementById('statAgents');
-    const weeksStat  = document.getElementById('statWeeks');
+    const robotsStat = document.getElementById('statRobots');
     if (agentsStat) countUp(agentsStat, 3, 900);
-    if (weeksStat)  countUp(weeksStat,  4, 1100);
+    if (robotsStat) countUp(robotsStat, 3, 1100);
   }
 
   // ── PARTICLE NETWORK CANVAS ──
