@@ -90,6 +90,19 @@ def decide(conn: sqlite3.Connection, po_number: str, status: str, create_tasks: 
     return {"po_number": po_number, "status": status, "task_ids": _task_ids(conn, po_number)}
 
 
+def list_pos(conn: sqlite3.Connection) -> list[dict]:
+    """Stored POs (demo and LLM), oldest first, with their decision and any putaway task ids."""
+    rows = conn.execute(
+        "SELECT po_number, source, status, payload FROM purchase_orders ORDER BY created_at, po_number"
+    ).fetchall()
+    out = []
+    for r in rows:
+        po = json.loads(r["payload"])
+        out.append({**po, "po_number": r["po_number"], "source": r["source"], "status": r["status"],
+                    "task_ids": _task_ids(conn, r["po_number"])})
+    return out
+
+
 def list_decisions(conn: sqlite3.Connection) -> dict[str, str]:
     rows = conn.execute(
         "SELECT po_number, status FROM purchase_orders WHERE status != 'pending' ORDER BY decided_at"

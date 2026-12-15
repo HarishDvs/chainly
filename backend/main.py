@@ -22,6 +22,7 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 from .graph import logistics_graph
 from .routes.pages import router as pages_router
 from .routes.purchase_orders import router as po_router
+from .routes.agents import router as agents_router
 from .routes.warehouse import router as warehouse_router
 from .store.purchase_orders import save_pos
 from .store.stock import stock_as_csv
@@ -49,6 +50,7 @@ app.mount("/static", StaticFiles(directory=str(ROOT / "frontend")), name="static
 app.include_router(pages_router)
 app.include_router(warehouse_router)
 app.include_router(po_router)
+app.include_router(agents_router)
 
 _origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(

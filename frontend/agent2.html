@@ -1,350 +1,117 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Agent 2 — Forecast Agent</title>
-<meta name="description" content="30-day demand forecasting per inventory item using 90-day sales history, powered by Groq Llama 3.3 and LangGraph.">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<style>
-  :root{--bg:#0c0b09;--bg2:#111009;--card:#1c1a13;--card2:#222018;--amber:#d4821a;--amber2:#f0a030;--amber3:#f5c06a;--sage2:#7aa86e;--cyan:#4a9aba;--border:rgba(212,130,26,0.14);--border2:rgba(212,130,26,0.28);--text:#ede8df;--muted:#8a7e6e;--dim:#4a4235;--nav-bg:rgba(12,11,9,0.92)}
-  html[data-theme="light"]{--bg:#faf7f2;--bg2:#f2ebe0;--card:#fff;--card2:#faf7f2;--amber:#b86810;--amber2:#d4821a;--amber3:#c87820;--sage2:#4a7840;--cyan:#2a6a8a;--border:rgba(180,100,15,0.18);--border2:rgba(180,100,15,0.35);--text:#1c1610;--muted:#6b5640;--dim:#b8a080;--nav-bg:rgba(250,247,242,0.94)}
-  *{margin:0;padding:0;box-sizing:border-box}body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
-  nav{position:fixed;top:0;width:100%;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 2rem;background:var(--nav-bg);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);z-index:100;transition:background .3s}
-  .nav-left{display:flex;align-items:center;gap:1rem}
-  .nav-back{color:var(--muted);text-decoration:none;font-size:.84rem;display:flex;align-items:center;gap:.4rem;transition:color .2s}.nav-back:hover{color:var(--amber2)}
-  .nav-title{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber)}
-  .nav-right{display:flex;align-items:center;gap:.75rem}
-  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--sage2);box-shadow:0 0 6px var(--sage2)}
-  .status-label{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.1em}
-  .theme-btn{width:32px;height:32px;border-radius:5px;border:1px solid var(--border2);background:rgba(212,130,26,.07);color:var(--amber);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:background .2s}.theme-btn:hover{background:rgba(212,130,26,.15)}
-  main{max-width:1000px;margin:0 auto;padding:80px 2rem 4rem}
-  .page-tag{font-family:'IBM Plex Mono',monospace;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
-  .page-tag::before{content:'';display:inline-block;width:16px;height:1px;background:var(--amber)}
-  .page-title{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.4rem}
-  .page-desc{font-size:.88rem;color:var(--muted);line-height:1.6;margin-bottom:2.5rem}
-  .btn{font-family:'IBM Plex Mono',monospace;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;padding:.65rem 1.4rem;border-radius:5px;border:none;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.5rem}
-  .btn-primary{background:var(--amber);color:#0c0b09;font-weight:700}.btn-primary:hover{background:var(--amber2)}.btn-primary:disabled{opacity:.4;cursor:not-allowed}
-  .btn-outline{background:transparent;border:1px solid var(--border2);color:var(--muted)}.btn-outline:hover{border-color:var(--amber);color:var(--amber2)}
-
-  /* Control panel */
-  .control-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.8rem;margin-bottom:1.5rem}
-  .control-row{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
-  .item-chips{display:flex;flex-wrap:wrap;gap:.5rem;flex:1}
-  .item-chip{font-family:'IBM Plex Mono',monospace;font-size:.65rem;padding:.3rem .7rem;border-radius:4px;border:1px solid var(--border2);color:var(--muted);cursor:pointer;transition:all .2s;letter-spacing:.04em}
-  .item-chip:hover{border-color:var(--amber);color:var(--amber2)}
-  .item-chip.selected{background:rgba(212,130,26,.12);border-color:var(--amber);color:var(--amber2)}
-  .control-hint{font-size:.81rem;color:var(--dim);margin-top:.8rem}
-
-  /* Loading */
-  .loading-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:2.5rem;text-align:center;display:none}
-  .loading-card.show{display:block}
-  .spinner{width:40px;height:40px;border:2px solid var(--border2);border-top-color:var(--amber2);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem}
-  @keyframes spin{to{transform:rotate(360deg)}}
-
-  /* Error */
-  .error-card{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.3);border-radius:8px;padding:1.2rem 1.6rem;display:none;color:#e74c3c;font-size:.85rem;gap:.8rem}
-  .error-card.show{display:flex;align-items:flex-start}
-
-  /* Results */
-  .results{display:none}.results.show{display:block}
-
-  /* Overall summary */
-  .overall-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.4rem 1.6rem;display:flex;gap:1rem;align-items:flex-start;margin-bottom:1.5rem}
-  .ai-icon{width:32px;height:32px;border-radius:6px;background:rgba(212,130,26,.1);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;color:var(--amber);font-size:.8rem;flex-shrink:0}
-  .ai-label{font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.3rem}
-  .ai-text{font-size:.85rem;color:var(--muted);line-height:1.6}
-
-  /* Forecast cards */
-  .forecast-grid{display:flex;flex-direction:column;gap:1.2rem}
-  .fc-card{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color .3s}
-  .fc-card:hover{border-color:var(--border2)}
-  .fc-header{display:grid;grid-template-columns:1fr repeat(4,auto);gap:1.5rem;align-items:center;padding:1.4rem 1.6rem;cursor:pointer;transition:background .2s}
-  .fc-header:hover{background:var(--card2)}
-  .fc-item-id{font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--amber);letter-spacing:.15em;margin-bottom:.3rem}
-  .fc-item-name{font-size:.95rem;font-weight:600}
-  .fc-stat{text-align:center}
-  .fc-stat-num{font-family:'IBM Plex Mono',monospace;font-size:1.1rem;font-weight:700;color:var(--amber2);line-height:1;margin-bottom:.2rem}
-  .fc-stat-lbl{font-size:.62rem;color:var(--dim);letter-spacing:.06em}
-  .trend-badge{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2rem .6rem;border-radius:3px;letter-spacing:.06em}
-  .trend-increasing{background:rgba(122,168,110,.1);border:1px solid rgba(122,168,110,.25);color:var(--sage2)}
-  .trend-stable{background:rgba(212,130,26,.08);border:1px solid var(--border);color:var(--amber)}
-  .trend-decreasing{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.25);color:#e74c3c}
-  .conf-badge{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2rem .6rem;border-radius:3px;letter-spacing:.06em}
-  .conf-high{background:rgba(122,168,110,.1);border:1px solid rgba(122,168,110,.25);color:var(--sage2)}
-  .conf-medium{background:rgba(212,130,26,.08);border:1px solid var(--border);color:var(--amber)}
-  .conf-low{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.25);color:#e74c3c}
-
-  /* Chart body */
-  .fc-body{display:none;padding:1.4rem 1.6rem;border-top:1px solid var(--border)}
-  .fc-body.open{display:block}
-  .chart-wrap{position:relative;height:140px;margin-bottom:1.2rem}
-  canvas{width:100% !important;height:140px !important}
-
-  .fc-details{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
-  .fc-factors{font-size:.85rem;color:var(--muted);line-height:1.6}
-  .fc-factors strong{color:var(--text);display:block;font-size:.76rem;font-family:'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin-bottom:.4rem}
-  .fc-rec{background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:.9rem 1rem;font-size:.85rem;color:var(--muted);line-height:1.5}
-  .fc-rec-label{font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.4rem}
-  .chevron{transition:transform .3s;color:var(--dim)}
-  .chevron.open{transform:rotate(180deg)}
-</style>
+<title>chainly · Agent 2 · Forecast</title>
+<meta name="description" content="Agent 2: 90-day sales history per item and a 30-day LLM demand forecast.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/chainly.css">
 </head>
 <body>
-<nav>
-  <div class="nav-left">
-    <a href="/" class="nav-back"><i class="fa fa-arrow-left"></i> Home</a>
-    <span style="color:var(--dim)">|</span>
-    <span class="nav-title">Agent 02 — Forecast Agent</span>
-  </div>
-  <div class="nav-right">
-    <a href="/fleet" class="nav-back" style="margin-right:.75rem"><i class="fa-solid fa-robot"></i> Fleet</a>
-    <div class="status-dot" id="statusDot"></div>
-    <span class="status-label" id="statusLabel">CONNECTING...</span>
-    <button class="theme-btn" id="themeBtn"><i class="fa fa-moon" id="themeIcon"></i></button>
-  </div>
-</nav>
+<header class="top">
+  <a class="brand" href="/">chainly <span>· agents</span></a>
+  <nav><a href="/">overview</a><a href="/agent1">1 · stock risk</a><a href="/agent2" class="on">2 · forecast</a>
+    <a href="/agent3">3 · purchase orders</a><a href="/fleet">fleet</a></nav>
+  <div class="spacer"></div><span id="llm" class="badge">checking…</span>
+</header>
 
-<main>
-  <div class="page-tag">Agent 02</div>
-  <h1 class="page-title">Forecast Agent</h1>
-  <p class="page-desc">Groq AI analyzes the last 90 days of sales history and generates a 30-day demand forecast per item — including trend direction, confidence level, and key driving factors.</p>
+<div class="wrap">
+  <div class="title">
+    <div class="kicker">Agent 2 · demand forecast</div>
+    <h1>Forecast</h1>
+    <p>90 days of sales per item, smoothed with a 7-day moving average, and how long today's stock lasts at that rate.
+      The LLM reads the same history and forecasts the next 30 days, which is drawn on the same chart.</p>
+  </div>
 
-  <div class="control-card">
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.15em;text-transform:uppercase;color:var(--amber);margin-bottom:.8rem">Select Items to Forecast</div>
-    <div class="item-chips" id="itemChips">
-      <div style="font-size:.8rem;color:var(--dim)">Loading items...</div>
+  <div class="side">
+    <div class="stack">
+      <div class="card">
+        <h2 id="chartTitle">Sales history</h2>
+        <div id="chart"></div>
+        <div class="row hint" style="gap:16px">
+          <span><b style="color:var(--dim)">━</b> daily sales</span><span><b class="warn-t">━</b> 7-day average</span>
+          <span><b style="color:var(--cyan)">┅</b> LLM forecast</span></div>
+      </div>
+      <div class="grid" id="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+      <div class="card">
+        <h2>Forecast the next 30 days <small>LLM · Groq</small></h2>
+        <div class="row"><button class="primary" id="run">Forecast this item</button><button id="runAll">Forecast all items</button></div>
+        <div id="result"></div>
+      </div>
     </div>
-    <div class="control-hint">Select specific items or leave all unselected to forecast everything.</div>
-    <div style="display:flex;gap:.8rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--border)">
-      <button class="btn btn-primary" id="runBtn"><i class="fa fa-chart-line"></i> Generate Forecasts</button>
-      <button class="btn btn-outline" id="clearBtn"><i class="fa fa-xmark"></i> Clear Selection</button>
+
+    <div class="card">
+      <h2>Items <small>click one · trend = last 30 days vs the 30 before</small></h2>
+      <table><thead><tr><th>item</th><th>90 days</th><th class="num">/day</th><th class="num">trend</th></tr></thead>
+        <tbody id="items"><tr><td colspan="4" class="muted">loading…</td></tr></tbody></table>
     </div>
   </div>
+</div>
+<div id="toast"></div>
 
-  <div class="error-card" id="errorCard"><i class="fa fa-circle-exclamation"></i><span id="errorMsg"></span></div>
+<script type="module">
+import { api, esc, toast, llmStatus, historyChart, sparkline, coverText } from "/static/js/agentkit.js";
+const $ = (id) => document.getElementById(id);
+let items = [], history = {}, forecasts = {}, sel = null;
 
-  <div class="loading-card" id="loadingCard">
-    <div class="spinner"></div>
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em">GENERATING 30-DAY FORECASTS...</div>
-    <div style="font-size:.78rem;color:var(--dim);margin-top:.5rem">Groq is analyzing sales patterns</div>
-  </div>
+const trendText = (t) => (t == null ? "–" : `${t > 0 ? "+" : ""}${t}%`);
+const trendClass = (t) => (t == null ? "" : t > 5 ? "warn-t" : t < -5 ? "ok-t" : "");
 
-  <div class="results" id="results">
-    <div class="overall-card">
-      <div class="ai-icon"><i class="fa fa-robot"></i></div>
-      <div><div class="ai-label">Overall Forecast Summary</div><div class="ai-text" id="overallSummary"></div></div>
-    </div>
-    <div class="forecast-grid" id="forecastGrid"></div>
-  </div>
-</main>
+function renderList() {
+  $("items").innerHTML = items.map((i) => `<tr data-id="${esc(i.item_id)}" style="cursor:pointer${i.item_id === sel ? ";background:var(--card2)" : ""}">
+    <td><b class="mono">${esc(i.item_id)}</b><div class="sim">${esc(i.item_name)}</div></td>
+    <td>${sparkline(history[i.item_id] || [], { width: 90 })}</td><td class="num">${i.avg_daily}</td>
+    <td class="num ${trendClass(i.sales.trend_pct)}">${trendText(i.sales.trend_pct)}</td></tr>`).join("");
+}
 
-<script>
-  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://127.0.0.1:8000' : '';
+function renderItem() {
+  const i = items.find((x) => x.item_id === sel); if (!i) return;
+  const f = forecasts[sel];
+  const daily = f ? (f.daily_forecast || []).map((d) => Number(d.predicted_units) || 0) : [];
+  $("chartTitle").innerHTML = `<span class="mono">${esc(i.item_id)}</span> · ${esc(i.item_name)} <small>last ${(history[sel] || []).length} days${f ? " + 30-day forecast" : ""}</small>`;
+  $("chart").innerHTML = historyChart(history[sel] || [], { forecast: daily });
+  const s = i.sales;
+  $("stats").innerHTML = [
+    [s.avg_90, "avg units / day (90 d)"],
+    [`${s.last_30_avg} vs ${s.prev_30_avg}`, `last 30 d vs previous 30 d (${trendText(s.trend_pct)})`],
+    [`${s.min}–${s.max}`, "daily range"],
+    [coverText(i.days_of_cover), `cover: ${i.current_stock} in stock ÷ ${i.avg_daily}/day`],
+  ].map(([v, l]) => `<div class="stat"><div class="v" style="font-size:18px">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+  $("result").innerHTML = f ? `<div class="sub" style="margin-top:12px">
+      <div class="row"><span class="tag">${esc(f.trend)}</span><span class="tag">confidence ${esc(f.confidence)}</span>
+        <span class="muted">LLM: ${esc(f.avg_daily_forecast)}/day, ${esc(f.total_predicted_30d)} in 30 d · history: ${s.avg_90}/day</span></div>
+      <p style="margin-top:8px">${esc(f.restock_recommendation || "")}</p>
+      <p class="hint">${(f.key_factors || []).map(esc).join(" · ")}</p></div>` : "";
+}
 
-  // Theme
-  const html = document.documentElement;
-  const themeBtn = document.getElementById('themeBtn');
-  const themeIcon = document.getElementById('themeIcon');
-  applyTheme(localStorage.getItem('lip-theme') || 'dark');
-  themeBtn.onclick = () => { const n = html.dataset.theme==='light'?'dark':'light'; applyTheme(n); localStorage.setItem('lip-theme',n); };
-  function applyTheme(t) { html.dataset.theme=t; themeIcon.className=t==='light'?'fa fa-sun':'fa fa-moon'; }
+function select(id) { sel = id; renderList(); renderItem(); }
 
-  // Items — loaded from backend so chips always reflect available sales data
-  let ITEMS = [];
-  const selected = new Set();
+async function forecast(ids) {
+  $("run").disabled = $("runAll").disabled = true;
+  $("result").innerHTML = `<p class="hint">Asking the LLM for ${ids.length} item(s)…</p>`;
+  try {
+    const r = await api("/api/agent2/forecast", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_ids: ids }) });
+    if (r.error) throw new Error(r.error);
+    for (const f of r.forecasts || []) forecasts[f.item_id] = f;
+    renderItem();
+  } catch (e) { $("result").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  finally { $("run").disabled = $("runAll").disabled = false; }
+}
 
-  function buildChips() {
-    const wrap = document.getElementById('itemChips');
-    wrap.innerHTML = '';
-    if (!ITEMS.length) {
-      wrap.innerHTML = '<div style="font-size:.8rem;color:var(--dim)">No items available.</div>';
-      return;
-    }
-    ITEMS.forEach(item => {
-      const c = document.createElement('div');
-      c.className = 'item-chip' + (selected.has(item.id) ? ' selected' : '');
-      c.textContent = `${item.id} — ${item.name}`;
-      c.onclick = () => { selected.has(item.id) ? selected.delete(item.id) : selected.add(item.id); buildChips(); };
-      wrap.appendChild(c);
-    });
-  }
+$("items").onclick = (ev) => { const tr = ev.target.closest("tr[data-id]"); if (tr) select(tr.dataset.id); };
+$("run").onclick = () => sel && forecast([sel]);
+$("runAll").onclick = () => forecast(items.map((i) => i.item_id));
 
-  async function loadItems() {
-    try {
-      const r = await fetch(`${API}/api/agent2/items`);
-      const d = await r.json();
-      ITEMS = d.items || [];
-      buildChips();
-    } catch {
-      document.getElementById('itemChips').innerHTML = '<div style="font-size:.8rem;color:var(--dim)">Could not load items.</div>';
-    }
-  }
-  loadItems();
-
-  document.getElementById('clearBtn').onclick = () => { selected.clear(); buildChips(); };
-
-  // Health
-  async function checkHealth() {
-    try {
-      const r = await fetch(`${API}/health`);
-      const d = await r.json();
-      document.getElementById('statusDot').style.background = d.groq_configured ? 'var(--sage2)' : 'var(--amber2)';
-      document.getElementById('statusLabel').textContent = d.groq_configured ? 'GROQ READY' : 'KEY MISSING';
-    } catch { document.getElementById('statusDot').style.background='var(--red2)'; document.getElementById('statusLabel').textContent='OFFLINE'; }
-  }
-  checkHealth();
-
-  document.getElementById('runBtn').onclick = async () => {
-    hideError(); hideResults();
-    document.getElementById('loadingCard').className = 'loading-card show';
-
-    try {
-      const r = await fetch(`${API}/api/agent2/forecast`, {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ item_ids: [...selected] })
-      });
-      if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Server error'); }
-      const data = await r.json();
-      document.getElementById('loadingCard').className = 'loading-card';
-      if (data.error) throw new Error(data.error);
-      renderForecasts(data);
-    } catch(e) {
-      document.getElementById('loadingCard').className = 'loading-card';
-      showError(e.message);
-    }
-  };
-
-  function showError(msg) { const c=document.getElementById('errorCard'); c.className='error-card show'; document.getElementById('errorMsg').textContent=msg; }
-  function hideError() { document.getElementById('errorCard').className='error-card'; }
-  function hideResults() { document.getElementById('results').className='results'; }
-
-  function renderForecasts(data) {
-    document.getElementById('overallSummary').textContent = data.result?.overall_summary || 'Forecast complete.';
-    const grid = document.getElementById('forecastGrid');
-    grid.innerHTML = '';
-
-    (data.forecasts || []).forEach((fc, idx) => {
-      const card = document.createElement('div');
-      card.className = 'fc-card';
-      const bodyId = `fcbody_${idx}`;
-      const canvasId = `canvas_${idx}`;
-      const trendClass = 'trend-' + (fc.trend || 'stable');
-      const confClass = 'conf-' + (fc.confidence || 'medium');
-
-      card.innerHTML = `
-        <div class="fc-header" onclick="toggleFC('${bodyId}','chev_${idx}')">
-          <div>
-            <div class="fc-item-id">${fc.item_id}</div>
-            <div class="fc-item-name">${fc.item_name}</div>
-          </div>
-          <div class="fc-stat"><div class="fc-stat-num">${fc.total_predicted_30d || '—'}</div><div class="fc-stat-lbl">30-Day Total</div></div>
-          <div class="fc-stat"><div class="fc-stat-num">${fc.avg_daily_forecast || '—'}</div><div class="fc-stat-lbl">Avg/Day</div></div>
-          <div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-end">
-            <span class="trend-badge ${trendClass}">${(fc.trend||'stable').toUpperCase()}</span>
-            <span class="conf-badge ${confClass}">${(fc.confidence||'medium').toUpperCase()}</span>
-          </div>
-          <i class="fa fa-chevron-down chevron" id="chev_${idx}"></i>
-        </div>
-        <div class="fc-body" id="${bodyId}">
-          <div class="chart-wrap"><canvas id="${canvasId}"></canvas></div>
-          <div class="fc-details">
-            <div class="fc-factors">
-              <strong>Key Factors</strong>
-              ${(fc.key_factors||[]).map(f=>`<div>· ${f}</div>`).join('')}
-            </div>
-            <div>
-              <div class="fc-rec-label">Restock Recommendation</div>
-              <div class="fc-rec">${fc.restock_recommendation || '—'}</div>
-            </div>
-          </div>
-        </div>`;
-      grid.appendChild(card);
-
-      // Draw chart after DOM insert
-      setTimeout(() => drawChart(canvasId, fc.daily_forecast || []), 50);
-    });
-
-    document.getElementById('results').className = 'results show';
-  }
-
-  function toggleFC(bodyId, chevId) {
-    const body = document.getElementById(bodyId);
-    const chev = document.getElementById(chevId);
-    const open = body.classList.toggle('open');
-    chev.classList.toggle('open', open);
-  }
-
-  function drawChart(canvasId, dailyData) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.offsetWidth || 600;
-    const H = 140;
-    canvas.width = W;
-    canvas.height = H;
-
-    const vals = dailyData.map(d => d.predicted_units);
-    if (!vals.length) return;
-    const max = Math.max(...vals) * 1.15;
-    const min = Math.min(...vals) * 0.85;
-    const range = max - min || 1;
-
-    const pad = { l:10, r:10, t:10, b:24 };
-    const chartW = W - pad.l - pad.r;
-    const chartH = H - pad.t - pad.b;
-
-    const xStep = chartW / (vals.length - 1);
-    const points = vals.map((v,i) => ({ x: pad.l + i*xStep, y: pad.t + chartH - ((v-min)/range)*chartH }));
-
-    const isDark = document.documentElement.dataset.theme !== 'light';
-    const lineColor = '#d4821a';
-    const fillStart = isDark ? 'rgba(212,130,26,0.18)' : 'rgba(212,130,26,0.12)';
-    const fillEnd = 'rgba(212,130,26,0)';
-    const gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
-    const labelColor = isDark ? '#4a4235' : '#b8a080';
-
-    // Grid lines
-    ctx.strokeStyle = gridColor;
-    ctx.lineWidth = 1;
-    for (let i=0; i<=3; i++) {
-      const y = pad.t + (chartH / 3) * i;
-      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+chartW, y); ctx.stroke();
-    }
-
-    // Fill
-    const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t+chartH);
-    grad.addColorStop(0, fillStart);
-    grad.addColorStop(1, fillEnd);
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, pad.t+chartH);
-    points.forEach(p => ctx.lineTo(p.x, p.y));
-    ctx.lineTo(points[points.length-1].x, pad.t+chartH);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Line
-    ctx.beginPath();
-    ctx.strokeStyle = lineColor;
-    ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
-    points.forEach((p,i) => i===0 ? ctx.moveTo(p.x,p.y) : ctx.lineTo(p.x,p.y));
-    ctx.stroke();
-
-    // Day labels (every 5)
-    ctx.fillStyle = labelColor;
-    ctx.font = '9px IBM Plex Mono';
-    ctx.textAlign = 'center';
-    vals.forEach((_, i) => {
-      if ((i+1) % 5 === 0 || i === 0 || i === vals.length-1) {
-        ctx.fillText(`D${i+1}`, points[i].x, H-4);
-      }
-    });
-  }
+llmStatus().then((ok) => { if (!ok) { $("run").disabled = $("runAll").disabled = true;
+  $("result").innerHTML = `<p class="hint">The forecast needs GROQ_API_KEY on the server. History, averages and cover above work without it.</p>`; } });
+api("/api/agents/overview").then((o) => {
+  history = o.sales_history; items = o.items.filter((i) => history[i.item_id]);
+  const pick = new URLSearchParams(location.search).get("item");
+  select(items.some((i) => i.item_id === pick) ? pick : [...items].sort((a, b) => (a.days_of_cover ?? 1e9) - (b.days_of_cover ?? 1e9))[0]?.item_id);
+}).catch((e) => toast(e.message));
 </script>
 </body>
 </html>
