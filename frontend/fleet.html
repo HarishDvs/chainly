@@ -85,6 +85,7 @@
         <select id="item"></select><input id="qty" type="number" min="1" value="5" style="width:70px">
         <button class="small" id="dispatch">Dispatch order</button>
       </div>
+      <div id="demopos" style="margin-bottom:10px"></div>
       <table><thead><tr><th>item</th><th class="num">stock</th><th class="num">avail</th></tr></thead><tbody id="stock"></tbody></table>
       <h2 style="margin-top:12px">chainly tasks</h2>
       <table><thead><tr><th>id</th><th>kind</th><th>item</th><th>status</th><th>robot</th></tr></thead><tbody id="ctasks"></tbody></table>
@@ -255,9 +256,22 @@ async function refreshChainly() {
   } catch (e) { $("ctasks").innerHTML = `<tr><td colspan="5">chainly: ${esc(e.message)}</td></tr>`; }
 }
 
-$("demo").onclick = async () => {
-  try { const r = await api("/api/warehouse/demo-pos", { method: "POST" });
-    toast(`${r.purchase_orders.length} demo POs loaded. Approve them on the Agent 3 page to create putaway tasks.`);
+// Demo POs: approving one here is the same call the Agent 3 page makes; chainly turns it into putaway tasks.
+async function showDemoPOs() {
+  const [{ purchase_orders: pos }, { decisions }] = await Promise.all([
+    api("/api/warehouse/demo-pos", { method: "POST" }), api("/api/agent3/decisions")]);
+  $("demopos").innerHTML = pos.map((p) => { const st = decisions[p.po_number];
+    return `<div class="row" style="justify-content:space-between;padding:3px 0">
+      <span>${esc(p.po_number)} · ${esc(p.item_id)} ×${p.order_qty}</span>
+      ${st ? `<span style="color:var(--muted)">${esc(st)}</span>`
+           : `<button class="small" data-po="${esc(p.po_number)}">Approve</button>`}</div>`; }).join("");
+}
+$("demo").onclick = () => showDemoPOs().catch((e) => toast(e.message));
+$("demopos").onclick = async (ev) => {
+  const po = ev.target.dataset?.po; if (!po) return;
+  try { const r = await api("/api/agent3/decisions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ po_number: po, status: "approved" }) });
+    toast(`${po} approved: putaway task ${r.task_ids.join(", ")} created`); showDemoPOs(); refreshChainly();
   } catch (e) { toast(e.message); }
 };
 $("dispatch").onclick = async () => {
