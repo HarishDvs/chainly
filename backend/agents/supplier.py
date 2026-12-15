@@ -5,7 +5,7 @@ Triggered by Agent 1 critical alerts. Scores suppliers, generates Purchase Order
 import json
 import secrets
 from datetime import datetime
-from groq import Groq
+from .llm import call_groq
 from ..state import AgentState
 
 PO_TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
@@ -21,13 +21,7 @@ def stamp_po_numbers(pos: list[dict], now: datetime) -> list[dict]:
 
 
 def _call_groq(api_key: str, prompt: str) -> str:
-    client = Groq(api_key=api_key)
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.1,
-    )
-    return response.choices[0].message.content
+    return call_groq(api_key, prompt, temperature=0.1)
 
 
 def supplier_agent(state: AgentState) -> AgentState:
@@ -52,13 +46,13 @@ def supplier_agent(state: AgentState) -> AgentState:
     prompt = f"""You are a procurement AI assistant for a warehouse operation.
 
 Items requiring immediate reorder:
-{json.dumps(items_to_order, indent=2)}
+{json.dumps(items_to_order, separators=(",", ":"))}
 
 Available suppliers:
-{json.dumps(suppliers, indent=2)}
+{json.dumps(suppliers, separators=(",", ":"))}
 
 30-day demand forecasts (use to size order quantity):
-{json.dumps(list(forecast_lookup.values()), indent=2) if forecast_lookup else "Not available — use recommended_order_qty from item data."}
+{json.dumps(list(forecast_lookup.values()), separators=(",", ":")) if forecast_lookup else "Not available — use recommended_order_qty from item data."}
 
 For each item:
 1. Select the best supplier from those who stock it (consider: price, reliability_score, lead_time_days)

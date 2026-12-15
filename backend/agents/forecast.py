@@ -3,18 +3,14 @@ Agent 2 — Forecast Agent
 Reads 90-day sales history, calls Groq for 30-day demand forecast.
 """
 import json
-from groq import Groq
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from .llm import call_groq
 from ..state import AgentState
 
 
 def _call_groq(api_key: str, prompt: str) -> str:
-    client = Groq(api_key=api_key)
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.2,
-    )
-    return response.choices[0].message.content
+    return call_groq(api_key, prompt, temperature=0.2)
 
 
 def forecast_agent(state: AgentState) -> AgentState:
@@ -55,12 +51,37 @@ def forecast_agent(state: AgentState) -> AgentState:
             "avg_daily": round(sum(history) / len(history), 2) if history else 0,
         })
 
+    # One LLM call per item, a few in parallel: a single call for 9+ items (30 daily values each) was
+    # cut off mid-JSON. One bad answer only loses that item.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        answers = list(pool.map(lambda item: _forecast_one(state["groq_api_key"], item), enriched))
+
+    forecasts = [f for f, _ in answers if f]
+    failed = [(item["item_id"], err) for item, (f, err) in zip(enriched, answers) if not f]
+    if not forecasts:
+        return {**state, "forecasts": [], "agent2_error":
+                "; ".join(f"{item_id}: {err}" for item_id, err in failed) or "No forecasts returned."}
+
+    trends = Counter(f.get("trend", "unknown") for f in forecasts)
+    summary = f"Forecast {len(forecasts)} items: " + ", ".join(f"{n} {t}" for t, n in trends.most_common()) + "."
+    if failed:
+        summary += " No forecast for " + ", ".join(item_id for item_id, _ in failed) + "."
+    return {
+        **state,
+        "agent2_result": {"forecasts": forecasts, "overall_summary": summary},
+        "forecasts": forecasts,
+        "agent2_error": None,
+    }
+
+
+def _forecast_one(api_key: str, item: dict) -> tuple[dict | None, str | None]:
+    """Ask for one item's 30-day forecast. Returns (forecast, None) or (None, error)."""
     prompt = f"""You are a demand forecasting expert for a warehouse/logistics operation.
 
-Sales data (last 90 days per item):
-{json.dumps(enriched, indent=2)}
+Sales data (last 90 days for one item):
+{json.dumps([item], separators=(",", ":"))}
 
-Generate a 30-day demand forecast for each item. Identify trends, seasonality, and anomalies.
+Generate a 30-day demand forecast for this item. Identify trends, seasonality, and anomalies.
 
 Return ONLY valid JSON, no markdown, no explanation:
 {{
@@ -83,23 +104,20 @@ Return ONLY valid JSON, no markdown, no explanation:
   "overall_summary": "..."
 }}
 
-Include all 30 days in daily_forecast for each item."""
+Include all 30 days in daily_forecast."""
 
     try:
-        raw = _call_groq(state["groq_api_key"], prompt).strip()
+        raw = _call_groq(api_key, prompt).strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
                 raw = raw[4:]
         result = json.loads(raw.strip())
+        found = [f for f in result.get("forecasts", []) if f.get("item_id") == item["item_id"]]
+        if not found:
+            return None, "no forecast for this item in the answer"
+        return found[0], None
     except json.JSONDecodeError as e:
-        return {**state, "agent2_error": f"LLM returned invalid JSON: {e}", "agent2_raw": raw}
+        return None, f"LLM returned invalid JSON: {e}"
     except Exception as e:
-        return {**state, "agent2_error": f"LLM call failed: {e}"}
-
-    return {
-        **state,
-        "agent2_result": result,
-        "forecasts": result.get("forecasts", []),
-        "agent2_error": None,
-    }
+        return None, f"LLM call failed: {e}"

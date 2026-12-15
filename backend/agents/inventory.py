@@ -5,18 +5,12 @@ Reads inventory CSV, identifies at-risk items via Groq, returns structured asses
 import json
 import io
 import pandas as pd
-from groq import Groq
+from .llm import call_groq
 from ..state import AgentState
 
 
 def _call_groq(api_key: str, prompt: str) -> str:
-    client = Groq(api_key=api_key)
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.1,
-    )
-    return response.choices[0].message.content
+    return call_groq(api_key, prompt, temperature=0.1)
 
 
 def inventory_agent(state: AgentState) -> AgentState:
@@ -48,7 +42,7 @@ def inventory_agent(state: AgentState) -> AgentState:
 Threshold for alert: {threshold}% of max stock.
 
 Inventory data:
-{json.dumps(inventory_json, indent=2)}
+{json.dumps(inventory_json, separators=(",", ":"))}
 
 Identify ALL items where current_stock is below the reorder_point OR stock_pct is below {threshold}%.
 
