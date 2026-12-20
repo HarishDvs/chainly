@@ -1,38 +1,104 @@
 # Logistics Intelligence Platform
 
-An AI-powered multi-agent system for warehouse inventory management. Upload an inventory CSV and three specialized agents automatically analyze stock levels, forecast 30-day demand, and generate purchase orders — all orchestrated with LangGraph and powered by Groq's Llama 3.3 70B.
+An AI-powered multi-agent system for warehouse inventory management. Upload an inventory CSV and three specialized agents automatically analyze stock levels, forecast 30-day demand, and generate purchase orders — all orchestrated with LangGraph and powered by a language model on Groq (`openai/gpt-oss-120b` by default). Approved orders are then carried out by a simulated fleet of ROS 2 robots.
 
 **Live demo:** Deployed on AWS Elastic Beanstalk
 
 ---
 
-## How It Works
+## Architecture
+
+An approved purchase order becomes a task, a robot carries it out, and stock updates when it finishes. The web app and the robots are separate programs, joined only by `order_bridge`.
+
+```mermaid
+flowchart TB
+    U["Operator<br/>browser"]
+    subgraph WEB["Web app: FastAPI"]
+        AG["3 AI agents<br/>LangGraph"]
+        API["Warehouse API"]
+        DB[("SQLite<br/>stock, orders, tasks")]
+        AG -->|"draft orders"| API
+        API --> DB
+    end
+    subgraph ROS["Robots: ROS 2 Jazzy"]
+        BR["order_bridge<br/>Python"]
+        FM["fleet_manager<br/>Python"]
+        NAV["3 TurtleBot3 in Gazebo<br/>each with its own Nav2"]
+        MON["fleet_monitor<br/>C++"]
+        BR -->|"submit task"| FM
+        FM -->|"drive here"| NAV
+        NAV -->|"odometry"| MON
+        MON -->|"DOWN or STUCK"| FM
+    end
+    U -->|"approve order"| API
+    API <-->|"tasks out, status back<br/>bridge polls every 2 s"| BR
+```
+
+The `/fleet` page also shows live robot state, which it reads straight from ROS 2 through rosbridge.
+
+### Life of a task
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending
+    pending --> queued
+    queued --> assigned
+    assigned --> active
+    active --> completed
+    assigned --> requeued
+    active --> requeued
+    requeued --> assigned
+    completed --> [*]
+```
+
+Any open task can also be cancelled, and any task after `pending` can fail. When a task completes, its status and the stock change are saved in one database transaction.
+
+### When a robot dies mid-task
+
+```mermaid
+sequenceDiagram
+    participant R as Robot 2
+    participant M as fleet_monitor
+    participant F as fleet_manager
+    participant O as Another robot
+    R-xM: odometry stops
+    Note over M: 2 s with no message
+    M->>F: robot 2 is DOWN
+    Note over F: task goes back to the queue
+    Note over F: aisle stays reserved
+    F->>O: assign the task
+    R->>M: robot 2 is back
+    F->>R: drive out, then release the aisle
+```
+
+Aisles fit one robot, so each is reserved before a robot enters. A dead robot still takes up space, so its aisle stays blocked until it has driven out.
+
+### Why it is built this way
+
+| Decision | Reason | Trade-off |
+|---|---|---|
+| The bridge polls the web app | Works even if the web app is in the cloud and can't reach the robots | Up to 2 s delay |
+| Reserve a whole aisle | Two robots meeting head-on can't pass each other | Less throughput |
+| Nearest idle robot gets the task | Simple and predictable | Not always the best match for the whole fleet |
+| SQLite | Nothing to run or set up | One writer at a time |
+
+**Known limits:** everything runs in simulation. Battery level and loading are simulated, and the e-stop is software only. The fleet manager keeps its queue in memory, so restarting it loses queued tasks.
+
+---
+
+## How the agents work
 
 The system runs three agents in sequence via a LangGraph state graph:
 
-```
-Inventory CSV Upload
-        │
-        ▼
-┌───────────────────┐
-│   Agent 1         │  Parses inventory, identifies at-risk
-│   Inventory &     │  and critical items using LLM analysis
-│   Alert Agent     │
-└────────┬──────────┘
-         │ always
-         ▼
-┌───────────────────┐
-│   Agent 2         │  Forecasts 30-day demand per item
-│   Demand          │  using 90-day sales history
-│   Forecast Agent  │
-└────────┬──────────┘
-         │ only if critical items exist
-         ▼
-┌───────────────────┐
-│   Agent 3         │  Scores suppliers, sizes orders using
-│   Supplier &      │  forecast data, generates Purchase Orders
-│   PO Agent        │
-└───────────────────┘
+```mermaid
+flowchart TB
+    S(["Inventory CSV or live stock"]) --> A1["Agent 1: Inventory and alerts<br/>finds at-risk items"]
+    A1 --> A2["Agent 2: Demand forecast<br/>30 days, from 90 days of sales"]
+    A2 --> Q{"Any critical items?"}
+    Q -->|"no"| E(["End"])
+    Q -->|"yes"| A3["Agent 3: Supplier and PO<br/>picks suppliers, drafts orders"]
+    A3 --> H["A person approves or rejects"]
 ```
 
 Each agent receives and updates a shared `AgentState` TypedDict — no agent re-fetches data the previous one already computed.
@@ -45,7 +111,8 @@ Each agent receives and updates a shared `AgentState` TypedDict — no agent re-
 |---|---|
 | Backend | FastAPI + Uvicorn |
 | Agent Orchestration | LangGraph |
-| LLM | Groq — Llama 3.3 70B Versatile |
+| LLM | Groq — `openai/gpt-oss-120b` (change with `GROQ_MODEL`) |
+| Robots | ROS 2 Jazzy, Nav2, Gazebo, Python and C++ |
 | Data Processing | Pandas |
 | Frontend | Vanilla HTML/CSS/JS (served by FastAPI) |
 | ML Notebook | Jupyter (scikit-learn, pandas) |
@@ -96,8 +163,8 @@ Each agent receives and updates a shared `AgentState` TypedDict — no agent re-
 
 **1. Clone and install dependencies**
 ```bash
-git clone https://github.com/HarishDvs/logistics-agentic-project.git
-cd logistics-agentic-project
+git clone https://github.com/HarishDvs/chainly.git
+cd chainly
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
