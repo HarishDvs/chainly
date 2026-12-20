@@ -40,7 +40,6 @@ The `/fleet` page also shows live robot state, which it reads straight from ROS 
 
 ```mermaid
 stateDiagram-v2
-    direction LR
     [*] --> pending
     pending --> queued
     queued --> assigned
